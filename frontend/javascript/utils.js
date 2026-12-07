@@ -17,15 +17,18 @@ function setText(id, value) {
 function hideLoader() {
     const loading = document.getElementById("loading");
     if (loading) {
-        loading.style.display = "none";
+        loading.hidden = true;
+        loading.removeAttribute("aria-busy");
     }
 }
 
 function showLoader(text) {
     const loading = document.getElementById("loading");
     if (loading) {
-        loading.style.display = "block";
+        loading.hidden = false;
         loading.className = "loading-state";
+        loading.setAttribute("role", "status");
+        loading.setAttribute("aria-busy", "true");
         loading.textContent = text || "Carregando dados...";
     }
 }
@@ -33,21 +36,189 @@ function showLoader(text) {
 function showError(message) {
     const loading = document.getElementById("loading");
     if (loading) {
-        loading.style.display = "block";
+        loading.hidden = false;
         loading.className = "error-state";
+        loading.setAttribute("role", "alert");
+        loading.removeAttribute("aria-busy");
         loading.textContent = message;
     }
 }
 
+const CLASSE_FEEDBACK = { error: "error-state", success: "success-state" };
+
+// Mensagem de retorno de uma acao. Erro usa role="alert" (o leitor de tela le
+// na hora); sucesso e aviso usam role="status" (le na proxima pausa).
 function showFeedback(id, message, type) {
     const element = document.getElementById(id);
     if (!element) {
         return;
     }
 
-    element.style.display = "block";
-    element.className = type === "error" ? "error-state" : type === "success" ? "loading-state" : "integration-note";
+    element.hidden = false;
+    element.className = "feedback " + (CLASSE_FEEDBACK[type] || "integration-note");
+    element.setAttribute("role", type === "error" ? "alert" : "status");
     element.textContent = message;
+}
+
+function hideFeedback(id) {
+    const element = document.getElementById(id);
+    if (element) element.hidden = true;
+}
+
+// ── Aviso rapido (toast) ─────────────────────────────────────────────────
+// toast("Pedido recusado.", "success", { acao: { rotulo: "Desfazer", executar: fn } })
+function toast(mensagem, tipo, opcoes) {
+    const config = opcoes || {};
+    let regiao = document.getElementById("toastRegion");
+    if (!regiao) {
+        regiao = document.createElement("div");
+        regiao.id = "toastRegion";
+        regiao.className = "toast-region";
+        regiao.setAttribute("aria-live", "polite");
+        document.body.appendChild(regiao);
+    }
+
+    const item = document.createElement("div");
+    item.className = "toast " + (tipo || "");
+    if (tipo === "error") item.setAttribute("role", "alert");
+    const icone = typeof icon === "function" ? icon(tipo === "error" ? "x" : "check") : "";
+    item.innerHTML = "<span class=\"toast-icon\" aria-hidden=\"true\">" + icone + "</span><span class=\"toast-text\"></span>";
+    item.querySelector(".toast-text").textContent = mensagem;
+
+    let timer = null;
+    const fechar = function () {
+        clearTimeout(timer);
+        item.classList.add("saindo");
+        setTimeout(function () { item.remove(); }, 180);
+    };
+
+    if (config.acao) {
+        const botao = document.createElement("button");
+        botao.type = "button";
+        botao.className = "toast-action";
+        botao.textContent = config.acao.rotulo;
+        botao.addEventListener("click", function () {
+            fechar();
+            config.acao.executar();
+        });
+        item.appendChild(botao);
+    }
+
+    regiao.appendChild(item);
+    timer = setTimeout(fechar, config.duracao || (config.acao ? 7000 : 4500));
+    return fechar;
+}
+
+// ── Dialogos proprios (no lugar de confirm/prompt do navegador) ───────────
+// confirmar({ titulo, mensagem, confirmar: "Recusar", perigo: true }) -> Promise<boolean>
+// pedirTexto({ titulo, mensagem, rotulo, valor, confirmar }) -> Promise<string|null>
+let dialogoSeq = 0;
+
+function abrirDialogo(config) {
+    return new Promise(function (resolve) {
+        const anterior = document.activeElement;
+        // Quem abriu o dialogo e quem deve mostrar o "carregando" depois
+        const origem = typeof ultimoAcionador !== "undefined" && ultimoAcionador ? ultimoAcionador.el : null;
+        const id = "dialogo" + (++dialogoSeq);
+        const campo = config.campo;
+
+        const overlay = document.createElement("div");
+        overlay.className = "modal-overlay";
+        overlay.innerHTML = "<div class=\"modal dialogo\" role=\"alertdialog\" aria-modal=\"true\" aria-labelledby=\"" + id + "t\""
+            + (config.mensagem ? " aria-describedby=\"" + id + "m\"" : "") + ">"
+            + "<div class=\"modal-header\"><div class=\"modal-title\" id=\"" + id + "t\"></div></div>"
+            + "<form class=\"modal-body\" novalidate>"
+            + (config.mensagem ? "<p class=\"dialogo-mensagem\" id=\"" + id + "m\"></p>" : "")
+            + (campo ? "<div class=\"field\"><label for=\"" + id + "c\"></label><input id=\"" + id + "c\" autocomplete=\"off\""
+                + (campo.somenteLeitura ? " readonly" : "") + "></div>" : "")
+            + "<div class=\"modal-footer\">"
+            + (config.semCancelar ? "" : "<button class=\"btn secondary\" type=\"button\" data-dialogo=\"cancelar\"></button>")
+            + "<button class=\"btn" + (config.perigo ? " danger" : "") + "\" type=\"submit\"></button>"
+            + "</div></form></div>";
+
+        overlay.querySelector(".modal-title").textContent = config.titulo || "Confirmar";
+        if (config.mensagem) overlay.querySelector(".dialogo-mensagem").textContent = config.mensagem;
+        const input = campo ? overlay.querySelector("input") : null;
+        if (input) {
+            overlay.querySelector("label").textContent = campo.rotulo || "";
+            input.value = campo.valor || "";
+        }
+        const cancelar = overlay.querySelector("[data-dialogo='cancelar']");
+        if (cancelar) cancelar.textContent = config.cancelar || "Cancelar";
+        const ok = overlay.querySelector("[type='submit']");
+        ok.textContent = config.confirmar || "Confirmar";
+
+        const concluir = function (valor) {
+            document.removeEventListener("keydown", teclado, true);
+            overlay.classList.remove("open");
+            setTimeout(function () { overlay.remove(); }, 200);
+            if (anterior && anterior.focus && anterior.isConnected) anterior.focus();
+            if (origem && typeof ultimoAcionador !== "undefined") {
+                ultimoAcionador = { el: origem, em: Date.now() };
+            }
+            resolve(valor);
+        };
+        const desistir = function () { concluir(campo ? null : false); };
+
+        const teclado = function (event) {
+            if (event.key === "Escape") {
+                event.stopPropagation();
+                desistir();
+            } else if (event.key === "Tab") {
+                // Mantem o foco dentro do dialogo
+                const focaveis = overlay.querySelectorAll("button, input");
+                const primeiro = focaveis[0];
+                const ultimo = focaveis[focaveis.length - 1];
+                if (event.shiftKey && document.activeElement === primeiro) { event.preventDefault(); ultimo.focus(); }
+                else if (!event.shiftKey && document.activeElement === ultimo) { event.preventDefault(); primeiro.focus(); }
+            }
+        };
+        document.addEventListener("keydown", teclado, true);
+
+        if (cancelar) cancelar.addEventListener("click", desistir);
+        overlay.addEventListener("click", function (event) { if (event.target === overlay) desistir(); });
+        overlay.querySelector("form").addEventListener("submit", function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            concluir(campo ? input.value : true);
+        });
+
+        document.body.appendChild(overlay);
+        requestAnimationFrame(function () { overlay.classList.add("open"); });
+        // Acao destrutiva: o foco comeca em "Cancelar" (padrao da HIG)
+        const foco = input || (config.perigo && cancelar ? cancelar : ok);
+        setTimeout(function () { foco.focus(); if (input && !campo.somenteLeitura) input.select(); }, 30);
+        if (input && campo.somenteLeitura) setTimeout(function () { input.select(); }, 40);
+    });
+}
+
+function confirmar(config) {
+    return abrirDialogo(config).then(Boolean);
+}
+
+function pedirTexto(config) {
+    return abrirDialogo(Object.assign({}, config, {
+        campo: { rotulo: config.rotulo, valor: config.valor }
+    }));
+}
+
+// Estado vazio que orienta o proximo passo (HIG): titulo, explicacao e acao
+function estadoVazio(titulo, texto, acao) {
+    return "<div class=\"empty-state\">"
+        + "<p class=\"empty-title\">" + escapeHTML(titulo) + "</p>"
+        + (texto ? "<p>" + escapeHTML(texto) + "</p>" : "")
+        + (acao ? "<a class=\"btn secondary sm\" href=\"" + escapeHTML(acao.href) + "\">" + escapeHTML(acao.rotulo) + "</a>" : "")
+        + "</div>";
+}
+
+// "2026-11-26" -> "Qui, 26/11/2026"
+function formatarDia(iso) {
+    if (!iso) return "--";
+    const data = new Date(String(iso).substring(0, 10) + "T00:00");
+    if (isNaN(data)) return String(iso);
+    const texto = data.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" })
+        .replace(".", "");
+    return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
 function formatUsuario(usuario) {
@@ -112,6 +283,20 @@ const STATUS_ESTUDANTE = {
 };
 
 // label e opcional: sem ele, o badge mostra o status cru (PENDENTE...)
+const STATUS_ROTULO = {
+    PENDENTE: "Pendente", CONFIRMADO: "Confirmado", REALIZADO: "Realizado", CANCELADO: "Cancelado",
+    DISPONIVEL: "Disponível", ATIVO: "Ativo", INATIVO: "Inativo", RECUSADO: "Recusado",
+    APROVADO: "Aprovado", ANONIMIZADO: "Dados apagados"
+};
+
+// "EM_ANDAMENTO" -> "Em andamento" quando nao houver rotulo proprio
+function rotuloStatus(status) {
+    const s = String(status || "").toUpperCase();
+    if (STATUS_ROTULO[s]) return STATUS_ROTULO[s];
+    const texto = s.replace(/_/g, " ").toLowerCase();
+    return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
 function statusBadge(status, label) {
     const raw = String(status || "PENDENTE");
     const s = raw.toUpperCase();
@@ -127,7 +312,7 @@ function statusBadge(status, label) {
         modifier = ""; // azul padrão
     }
 
-    return "<span class=\"badge" + modifier + "\">" + escapeHTML(label || raw) + "</span>";
+    return "<span class=\"badge" + modifier + "\">" + escapeHTML(label || rotuloStatus(raw)) + "</span>";
 }
 
 // Status da conta do usuario (diferente do status do agendamento)
@@ -138,7 +323,7 @@ function usuarioStatusBadge(status) {
         : s === "RECUSADO" ? " danger"
         : s === "INATIVO" || s === "ANONIMIZADO" ? " neutral"
         : "";
-    return "<span class=\"badge" + modifier + "\">" + escapeHTML(s || "--") + "</span>";
+    return "<span class=\"badge" + modifier + "\">" + escapeHTML(s ? rotuloStatus(s) : "--") + "</span>";
 }
 
 function renderStars(rating, reviewCount) {
@@ -149,12 +334,16 @@ function renderStars(rating, reviewCount) {
         starsHtml += i <= fullStars ? "★" : "☆";
     }
 
+    const nota = Number(rating || 0).toFixed(1).replace(".", ",");
     const countLabel = reviewCount != null
-        ? "<span class=\"review-count\">(" + escapeHTML(reviewCount) + " avaliações)</span>"
+        ? "<span class=\"review-count\" aria-hidden=\"true\">(" + escapeHTML(reviewCount) + " " + (Number(reviewCount) === 1 ? "avaliação" : "avaliações") + ")</span>"
         : "";
+    const descricao = "Nota " + nota + " de 5"
+        + (reviewCount != null ? ", " + reviewCount + " " + (Number(reviewCount) === 1 ? "avaliação" : "avaliações") : "");
 
-    return "<span class=\"stars\">" + starsHtml
-        + "<span class=\"rating-num\">" + escapeHTML(Number(rating || 0).toFixed(1)) + "</span>"
+    return "<span class=\"stars\" role=\"img\" aria-label=\"" + escapeHTML(descricao) + "\">"
+        + "<span aria-hidden=\"true\">" + starsHtml + "</span>"
+        + "<span class=\"rating-num\" aria-hidden=\"true\">" + escapeHTML(nota) + "</span>"
         + countLabel + "</span>";
 }
 
@@ -177,7 +366,8 @@ function renderAgendamentosTable(tableId, agendamentos, options) {
     }
 
     if (!Array.isArray(agendamentos) || agendamentos.length === 0) {
-        table.innerHTML = "<tbody><tr><td colspan=\"7\"><div class=\"empty-state\">Nenhum agendamento encontrado.</div></td></tr></tbody>";
+        table.innerHTML = "<tbody><tr><td colspan=\"6\">" + estadoVazio("Nenhum agendamento por aqui",
+            "As sessões aparecem nesta lista assim que forem solicitadas.") + "</td></tr></tbody>";
         return;
     }
 
@@ -185,16 +375,15 @@ function renderAgendamentosTable(tableId, agendamentos, options) {
 
     agendamentos.forEach(function (agendamento) {
         rows += "<tr>"
-            + "<td>#" + escapeHTML(agendamento.id) + "</td>"
-            + "<td>" + escapeHTML(disciplinaDaSessao(agendamento)) + "</td>"
-            + "<td>" + escapeHTML(getTutorName(agendamento)) + "</td>"
-            + "<td>" + escapeHTML(getEstudanteName(agendamento)) + "</td>"
-            + "<td>" + escapeHTML(agendamento.data || "--") + "</td>"
-            + "<td>" + escapeHTML(agendamento.hora ? agendamento.hora.substring(0, 5) : "--") + "</td>"
-            + "<td>" + statusBadge(agendamento.status) + "</td>";
+            + "<td class=\"td-titulo\" data-label=\"Disciplina\">" + escapeHTML(disciplinaDaSessao(agendamento)) + "</td>"
+            + "<td data-label=\"Tutor\">" + escapeHTML(getTutorName(agendamento)) + "</td>"
+            + "<td data-label=\"Estudante\">" + escapeHTML(getEstudanteName(agendamento)) + "</td>"
+            + "<td data-label=\"Data\">" + escapeHTML(formatarDia(agendamento.data)) + "</td>"
+            + "<td data-label=\"Hora\">" + escapeHTML(agendamento.hora ? agendamento.hora.substring(0, 5) : "--") + "</td>"
+            + "<td data-label=\"Status\">" + statusBadge(agendamento.status) + "</td>";
 
         if (config.showActions) {
-            rows += "<td><div class=\"item-actions\">"
+            rows += "<td data-label=\"\"><div class=\"item-actions\">"
                 + "<button class=\"btn outline-danger sm\" type=\"button\" data-agendamento-id=\"" + escapeHTML(agendamento.id) + "\" data-action=\"reject-agendamento\" title=\"Recusar\" aria-label=\"Recusar\">" + icon("x") + "</button>"
                 + "<button class=\"btn sm\" type=\"button\" data-agendamento-id=\"" + escapeHTML(agendamento.id) + "\" data-action=\"confirm-agendamento\">" + icon("check") + " Confirmar</button>"
                 + "</div></td>";
@@ -204,7 +393,7 @@ function renderAgendamentosTable(tableId, agendamentos, options) {
     });
 
     let header = "<thead><tr>"
-        + "<th>ID</th><th>Disciplina</th><th>Tutor</th><th>Estudante</th><th>Data</th><th>Hora</th><th>Status</th>";
+        + "<th>Disciplina</th><th>Tutor</th><th>Estudante</th><th>Data</th><th>Hora</th><th>Status</th>";
 
     if (config.showActions) {
         header += "<th>Ações</th>";
@@ -235,14 +424,15 @@ function renderPendingRequests(id, agendamentos, options) {
     const slice = pending.slice(0, limit);
 
     if (!slice.length) {
-        target.innerHTML = "<div class=\"empty-state\">Nenhuma solicitação pendente.</div>";
+        target.innerHTML = estadoVazio("Nenhuma solicitação pendente",
+            "Quando um estudante pedir um dos seus horários, o pedido aparece aqui.");
         return;
     }
 
     target.innerHTML = slice.map(function (agendamento, index) {
         const name = getEstudanteName(agendamento);
         const disciplina = disciplinaDaSessao(agendamento);
-        const dataHora = (agendamento.data || "") + (agendamento.hora ? " às " + agendamento.hora.substring(0, 5) : "");
+        const dataHora = (agendamento.data ? formatarDia(agendamento.data) : "") + (agendamento.hora ? " às " + agendamento.hora.substring(0, 5) : "");
         const meta = disciplina + (dataHora ? " · " + dataHora : " · Aguardando confirmação");
 
         return "<div class=\"request-card\">"
@@ -267,7 +457,8 @@ function renderReviewCards(id, avaliacoes, options) {
     const slice = (avaliacoes || []).slice(0, limit);
 
     if (!slice.length) {
-        target.innerHTML = "<div class=\"empty-state\">Nenhuma avaliação encontrada.</div>";
+        target.innerHTML = estadoVazio("Nenhuma avaliação ainda",
+            "As avaliações aparecem aqui depois das tutorias realizadas.");
         return;
     }
 
@@ -372,8 +563,9 @@ function bindAgendamentoActions(reloadFn) {
             try {
                 await updateAgendamento(id, { status: "CONFIRMADO" });
                 if (reloadFn) await reloadFn();
+                toast("Sessão confirmada. O estudante foi avisado.", "success");
             } catch (error) {
-                alert(error.message);
+                toast(error.message, "error");
             }
         });
     });
@@ -381,11 +573,19 @@ function bindAgendamentoActions(reloadFn) {
     document.querySelectorAll("[data-action='reject-agendamento']").forEach(function (button) {
         button.addEventListener("click", async function () {
             const id = button.getAttribute("data-agendamento-id");
+            const ok = await confirmar({
+                titulo: "Recusar esta solicitação?",
+                mensagem: "O estudante verá o pedido como cancelado e poderá escolher outro horário.",
+                confirmar: "Recusar",
+                perigo: true
+            });
+            if (!ok) return;
             try {
                 await updateAgendamento(id, { status: "CANCELADO" });
                 if (reloadFn) await reloadFn();
+                toast("Solicitação recusada.", "success");
             } catch (error) {
-                alert(error.message);
+                toast(error.message, "error");
             }
         });
     });
@@ -400,7 +600,7 @@ function formatarHorario(agendamento) {
     if (!agendamento || !agendamento.data) return "";
     const dia = new Date(agendamento.data + "T00:00").toLocaleDateString("pt-BR", {
         weekday: "short", day: "2-digit", month: "2-digit", year: "numeric"
-    });
+    }).replace(".", "");
     const inicio = agendamento.hora ? agendamento.hora.substring(0, 5) : "--";
     const fim = agendamento.horaFim ? agendamento.horaFim.substring(0, 5) : "";
     return dia.charAt(0).toUpperCase() + dia.slice(1) + " · " + inicio + (fim ? " – " + fim : "");
@@ -438,7 +638,9 @@ function renderEstudanteAgendamentoCards(id, agendamentos, options) {
     const slice = list.slice(0, limit);
 
     if (!slice.length) {
-        target.innerHTML = "<div class=\"empty-state\">Nenhum agendamento encontrado.</div>";
+        target.innerHTML = estadoVazio("Você ainda não tem sessões",
+            "Escolha uma disciplina, veja os tutores e solicite um horário.",
+            { href: "buscar-tutores.html", rotulo: "Buscar tutores" });
         return;
     }
 
@@ -453,7 +655,7 @@ function renderEstudanteAgendamentoCards(id, agendamentos, options) {
             ? "<a class=\"btn sm\" href=\"" + escapeHTML(link) + "\" target=\"_blank\" rel=\"noopener noreferrer\">Entrar na reunião</a>"
             : "";
         const aviso = agendamento.modalidade === "ONLINE" && normalizeStatus(agendamento.status) === "PENDENTE"
-            ? "<p class=\"item-meta\" style=\"margin-top:2px;\">O link da reunião aparece aqui quando o tutor confirmar.</p>"
+            ? "<p class=\"item-meta item-aviso\">O link da reunião aparece aqui quando o tutor confirmar.</p>"
             : "";
         const cancelar = config.onCancelar && podeCancelarComoEstudante(agendamento)
             ? "<button class=\"btn outline-danger sm\" type=\"button\" data-action=\"cancelar-solicitacao\" data-agendamento-id=\"" + escapeHTML(agendamento.id) + "\">" + BOTAO_CANCELAR_AGENDAMENTO + "</button>"
@@ -481,7 +683,7 @@ function renderEstudanteAgendamentoCards(id, agendamentos, options) {
             try {
                 await config.onCancelar(btn.getAttribute("data-agendamento-id"));
             } catch (err) {
-                alert(err.message);
+                toast(err.message, "error");
             } finally {
                 btn.disabled = false;
             }
@@ -717,30 +919,32 @@ function renderSessoesDisponiveis(id, sessoes, onSolicitar) {
     if (!target) return;
 
     if (!sessoes || !sessoes.length) {
-        target.innerHTML = "<div class=\"empty-state\">Nenhuma sessão disponível no momento.</div>";
+        target.innerHTML = estadoVazio("Nenhuma sessão disponível agora",
+            "Os tutores abrem novos horários com frequência. Veja as disciplinas para acompanhar.",
+            { href: "buscar-tutores.html", rotulo: "Ver disciplinas" });
         return;
     }
 
     target.innerHTML = sessoes.map(function (sessao, index) {
         const tutorName = getTutorName(sessao);
         const disciplina = disciplinaDaSessao(sessao);
-        const data = sessao.data ? sessao.data.split("-").reverse().join("/") : "--";
+        const data = formatarDia(sessao.data);
         const hora = sessao.hora ? sessao.hora.substring(0, 5) : "--";
         const obs = sessao.observacoes ? sessao.observacoes : "";
 
-        return "<div class=\"request-card\" style=\"align-items:flex-start;gap:16px;\">"
-            + "<div class=\"avatar " + avatarColorClass(index) + "\" style=\"margin-top:2px;flex-shrink:0;\">"
+        return "<div class=\"request-card sessao-card\">"
+            + "<div class=\"avatar " + avatarColorClass(index) + "\">"
             + escapeHTML(getInitials(tutorName)) + "</div>"
-            + "<div class=\"item-info\" style=\"flex:1;min-width:0;\">"
+            + "<div class=\"item-info\">"
             + "<p class=\"item-name\">" + escapeHTML(tutorName) + "</p>"
             + "<p class=\"item-meta\">" + escapeHTML(disciplina) + "</p>"
-            + "<p class=\"item-meta\" style=\"margin-top:4px;\">"
-            + "<span style=\"color:var(--dark);font-weight:500;\">" + escapeHTML(data) + " às " + escapeHTML(hora) + "</span>"
+            + "<p class=\"item-meta sessao-quando\">"
+            + "<span>" + escapeHTML(data) + " às " + escapeHTML(hora) + "</span>"
             + "</p>"
-            + (obs ? "<p class=\"item-meta\" style=\"margin-top:4px;font-style:italic;\">" + escapeHTML(obs) + "</p>" : "")
+            + (obs ? "<p class=\"item-meta sessao-obs\">" + escapeHTML(obs) + "</p>" : "")
             + "</div>"
             + "<button class=\"btn\" type=\"button\" data-sessao-id=\"" + escapeHTML(sessao.id) + "\" data-action=\"solicitar-sessao\""
-            + " style=\"flex-shrink:0;align-self:center;\">Solicitar</button>"
+            + ">Solicitar</button>"
             + "</div>";
     }).join("");
 

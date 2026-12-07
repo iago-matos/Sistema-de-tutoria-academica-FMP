@@ -147,7 +147,7 @@ function criarPopupDisciplina(aoFecharComMudancas) {
         quemAbriu = document.activeElement;
         titulo.textContent = disciplina;
         subtitulo.textContent = "Carregando...";
-        feedback.style.display = "none";
+        feedback.hidden = true;
         conteudo.innerHTML = "<div class=\"loading-state\">Carregando tutores e horários...</div>";
         overlay.classList.add("open");
         overlay.setAttribute("aria-hidden", "false");
@@ -177,7 +177,7 @@ function criarPopupDisciplina(aoFecharComMudancas) {
                         : "Solicitação enviada! O tutor precisa confirmar. Acompanhe na guia \"Solicitações\".", "success");
                 },
                 async function (horarioId) {
-                    if (!confirmarCancelamentoDoEstudante()) return false;
+                    if (!(await confirmarCancelamentoDoEstudante())) return false;
                     await cancelarAgendamento(horarioId);
                     houveMudanca = true;
                     showFeedback("disciplinaFeedback", "Agendamento cancelado. O horário voltou a ficar disponível.", "success");
@@ -216,8 +216,14 @@ async function anexarLinksReuniao(agendamentos) {
 }
 
 function confirmarCancelamentoDoEstudante() {
-    return confirm("Cancelar este agendamento? O horário voltará a ficar disponível para outros estudantes.\n\n"
-        + "Lembre-se: o cancelamento só pode ser feito até o dia anterior à tutoria.");
+    return confirmar({
+        titulo: "Cancelar este agendamento?",
+        mensagem: "O horário volta a ficar disponível para outros estudantes. "
+            + "O cancelamento só pode ser feito até o dia anterior à tutoria.",
+        confirmar: "Cancelar agendamento",
+        cancelar: "Manter",
+        perigo: true
+    });
 }
 
 async function loadEstudanteSolicitarAgendamento() {
@@ -268,9 +274,10 @@ async function loadEstudanteMeusAgendamentos() {
 
     renderEstudanteAgendamentoCards("agendamentos", agendamentos, {
         onCancelar: async function (id) {
-            if (!confirmarCancelamentoDoEstudante()) return;
+            if (!(await confirmarCancelamentoDoEstudante())) return;
             await cancelarAgendamento(id);
             await loadEstudanteMeusAgendamentos();
+            toast("Agendamento cancelado. O horário voltou a ficar disponível.", "success");
         }
     });
 }
@@ -450,9 +457,9 @@ function criarFormularioAvaliacao(config) {
         tutores = tutoresComTutoriaFeita(config.agenda, avaliadas);
 
         if (!tutores.length) {
-            stories.innerHTML = "<div class=\"empty-state\">"
-                + "Os tutores das suas tutorias aparecem aqui assim que você agendar uma."
-                + "</div>";
+            stories.innerHTML = estadoVazio("Nenhum tutor para avaliar ainda",
+                "Os tutores das suas tutorias aparecem aqui assim que você agendar uma.",
+                { href: "buscar-tutores.html", rotulo: "Buscar tutores" });
             return;
         }
 
@@ -651,7 +658,13 @@ function renderCandidatura(candidatura, disciplinas) {
             + "<button class=\"btn outline-danger sm\" type=\"button\" id=\"cancelarCandidatura\">Cancelar candidatura</button>"
             + "</div>";
         document.getElementById("cancelarCandidatura").addEventListener("click", async function () {
-            if (!confirm("Cancelar a sua candidatura a tutor de " + nome + "?")) return;
+            if (!(await confirmar({
+                titulo: "Cancelar a candidatura?",
+                mensagem: "Você deixa de concorrer a tutor de " + nome + ". Pode se candidatar de novo depois.",
+                confirmar: "Cancelar candidatura",
+                cancelar: "Manter",
+                perigo: true
+            }))) return;
             try {
                 await cancelarCandidatura();
                 showFeedback("feedback", "Candidatura cancelada.", "success");
@@ -723,7 +736,7 @@ async function loadTutorDashboard() {
 
     setText("statAgendamentos", countByStatus(agendamentos, isConfirmedStatus));
     setText("statPendentes", pendingCount);
-    setText("statAvaliacao", computeAverageRating(avaliacoes));
+    setText("statAvaliacao", computeAverageRating(avaliacoes).replace(".", ","));
 
     renderPendingRequests("pendingRequests", agendamentos, { limit: 5 });
     renderReviewCards("avaliacoesPreview", avaliacoes, { limit: 2 });
@@ -849,7 +862,8 @@ async function loadAdminAprovacoes() {
     if (!table) return;
 
     if (!pendentes.length) {
-        table.innerHTML = "<tbody><tr><td><div class=\"empty-state\">Nenhum cadastro aguardando aprovação.</div></td></tr></tbody>";
+        table.innerHTML = "<tbody><tr><td>" + estadoVazio("Tudo em dia",
+            "Nenhum cadastro aguardando aprovação.") + "</td></tr></tbody>";
         return;
     }
 
@@ -859,24 +873,24 @@ async function loadAdminAprovacoes() {
             ? usuario.disciplinas.join(", ")
             : "—";
         return "<tr>"
-            + "<td>#" + escapeHTML(usuario.id) + "</td>"
-            + "<td>" + escapeHTML(usuario.nome) + "</td>"
-            + "<td>" + escapeHTML(usuario.email) + "</td>"
-            + "<td><span class=\"badge\">" + escapeHTML(usuario.tipo) + "</span></td>"
-            + "<td>" + escapeHTML(disciplinas) + "</td>"
-            + "<td><div class=\"admin-actions\">"
+            + "<td class=\"td-titulo\" data-label=\"Nome\">" + escapeHTML(usuario.nome) + "</td>"
+            + "<td data-label=\"E-mail\">" + escapeHTML(usuario.email) + "</td>"
+            + "<td data-label=\"Perfil\"><span class=\"badge\">" + escapeHTML(TIPO_LABEL[usuario.tipo] || rotuloStatus(usuario.tipo)) + "</span></td>"
+            + "<td data-label=\"Disciplina\">" + escapeHTML(disciplinas) + "</td>"
+            + "<td data-label=\"\"><div class=\"admin-actions\">"
             + "<button class=\"btn sm\" type=\"button\" data-action=\"aprovar-cadastro\" data-usuario-id=\"" + escapeHTML(usuario.id) + "\">" + icon("check") + " Aprovar</button>"
             + "<button class=\"btn outline-danger sm\" type=\"button\" data-action=\"recusar-cadastro\" data-usuario-id=\"" + escapeHTML(usuario.id) + "\">Recusar</button>"
             + "</div></td></tr>";
     }).join("");
 
-    table.innerHTML = "<thead><tr><th>ID</th><th>Nome</th><th>Email</th><th>Perfil</th><th>Disciplina</th><th>Ações</th></tr></thead><tbody>" + rows + "</tbody>";
+    table.innerHTML = "<thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Disciplina</th><th>Ações</th></tr></thead><tbody>" + rows + "</tbody>";
 
     table.querySelectorAll("[data-action='aprovar-cadastro']").forEach(function (button) {
         button.addEventListener("click", async function () {
             try {
                 await aprovarCadastro(button.getAttribute("data-usuario-id"));
                 await loadAdminAprovacoes();
+                toast("Cadastro aprovado. A pessoa já pode entrar.", "success");
             } catch (error) {
                 showFeedback("feedback", error.message, "error");
             }
@@ -886,11 +900,18 @@ async function loadAdminAprovacoes() {
     table.querySelectorAll("[data-action='recusar-cadastro']").forEach(function (button) {
         button.addEventListener("click", async function () {
             const id = button.getAttribute("data-usuario-id");
-            if (!confirm("Recusar o cadastro #" + id + "? A pessoa não conseguirá entrar no sistema.")) return;
+            const nomeCadastro = button.closest("tr").querySelector("td").textContent;
+            if (!(await confirmar({
+                titulo: "Recusar este cadastro?",
+                mensagem: nomeCadastro + " não conseguirá entrar no sistema.",
+                confirmar: "Recusar",
+                perigo: true
+            }))) return;
 
             try {
                 await recusarCadastro(id);
                 await loadAdminAprovacoes();
+                toast("Cadastro recusado.", "success");
             } catch (error) {
                 showFeedback("feedback", error.message, "error");
             }
@@ -904,21 +925,22 @@ function renderPedidosDisciplina(pedidos) {
     if (!table) return;
 
     if (!pedidos.length) {
-        table.innerHTML = "<tbody><tr><td><div class=\"empty-state\">Nenhum pedido de disciplina aguardando aprovação.</div></td></tr></tbody>";
+        table.innerHTML = "<tbody><tr><td>" + estadoVazio("Tudo em dia",
+            "Nenhum pedido de disciplina aguardando aprovação.") + "</td></tr></tbody>";
         return;
     }
 
     const rows = pedidos.map(function (pedido) {
-        const quando = pedido.solicitadaEm ? pedido.solicitadaEm.substring(0, 10).split("-").reverse().join("/") : "--";
+        const quando = formatarDia(pedido.solicitadaEm);
         // Candidatura: estudante pedindo para ser tutor (aprovar libera a area do tutor)
         const marca = pedido.candidatura
             ? " <span class=\"badge warning\" title=\"Estudante que se candidatou a tutor pela guia Candidatar-se\">Candidatura de estudante</span>"
             : "";
         return "<tr>"
-            + "<td>" + escapeHTML(pedido.tutorNome) + marca + "</td>"
-            + "<td>" + escapeHTML(pedido.disciplina.nome) + "</td>"
-            + "<td>" + escapeHTML(quando) + "</td>"
-            + "<td><div class=\"admin-actions\">"
+            + "<td class=\"td-titulo\" data-label=\"Tutor\"><span>" + escapeHTML(pedido.tutorNome) + marca + "</span></td>"
+            + "<td data-label=\"Disciplina pedida\">" + escapeHTML(pedido.disciplina.nome) + "</td>"
+            + "<td data-label=\"Pedido em\">" + escapeHTML(quando) + "</td>"
+            + "<td data-label=\"\"><div class=\"admin-actions\">"
             + "<button class=\"btn sm\" type=\"button\" data-action=\"aprovar-pedido\" data-pedido-id=\"" + escapeHTML(pedido.id) + "\">" + icon("check") + " Aprovar</button>"
             + "<button class=\"btn outline-danger sm\" type=\"button\" data-action=\"recusar-pedido\" data-pedido-id=\"" + escapeHTML(pedido.id) + "\" data-descricao=\""
             + escapeHTML(pedido.disciplina.nome + " para " + pedido.tutorNome) + "\">Recusar</button>"
@@ -931,12 +953,18 @@ function renderPedidosDisciplina(pedidos) {
         button.addEventListener("click", async function () {
             const id = button.getAttribute("data-pedido-id");
             const recusar = button.getAttribute("data-action") === "recusar-pedido";
-            if (recusar && !confirm("Recusar " + button.getAttribute("data-descricao") + "?")) return;
+            if (recusar && !(await confirmar({
+                titulo: "Recusar este pedido?",
+                mensagem: "Recusar " + button.getAttribute("data-descricao") + ".",
+                confirmar: "Recusar",
+                perigo: true
+            }))) return;
 
             button.disabled = true;
             try {
                 await (recusar ? recusarPedidoDisciplina(id) : aprovarPedidoDisciplina(id));
                 await loadAdminAprovacoes();
+                toast(recusar ? "Pedido recusado." : "Pedido aprovado. A disciplina já aparece para os estudantes.", "success");
             } catch (error) {
                 button.disabled = false;
                 showFeedback("feedback", error.message, "error");
@@ -973,13 +1001,16 @@ async function loadTutorDisciplinas() {
         const [minhas, todas] = await Promise.all([fetchMinhasDisciplinas(), fetchDisciplinas()]);
         hideLoader();
 
-        tabela.innerHTML = "<thead><tr><th>Disciplina</th><th>Situação</th><th>Ações</th></tr></thead><tbody>"
+        tabela.innerHTML = !minhas.length
+            ? "<tbody><tr><td>" + estadoVazio("Nenhuma disciplina ainda",
+                "Peça acima as disciplinas que você quer atender. Elas aparecem para os estudantes depois da aprovação.") + "</td></tr></tbody>"
+            : "<thead><tr><th>Disciplina</th><th>Situação</th><th>Ações</th></tr></thead><tbody>"
             + minhas.map(function (vinculo) {
                 const situacao = SITUACAO_DISCIPLINA[vinculo.status] || SITUACAO_DISCIPLINA.PENDENTE;
                 return "<tr>"
-                    + "<td>" + escapeHTML(vinculo.disciplina.nome) + "</td>"
-                    + "<td><span class=\"badge " + situacao.badge + "\">" + escapeHTML(situacao.texto) + "</span></td>"
-                    + "<td><button class=\"btn outline-danger sm\" type=\"button\" data-vinculo-id=\"" + escapeHTML(vinculo.id) + "\""
+                    + "<td class=\"td-titulo\" data-label=\"Disciplina\">" + escapeHTML(vinculo.disciplina.nome) + "</td>"
+                    + "<td data-label=\"Situação\"><span class=\"badge " + situacao.badge + "\">" + escapeHTML(situacao.texto) + "</span></td>"
+                    + "<td data-label=\"\"><button class=\"btn outline-danger sm\" type=\"button\" data-vinculo-id=\"" + escapeHTML(vinculo.id) + "\""
                     + " data-nome=\"" + escapeHTML(vinculo.disciplina.nome) + "\" data-status=\"" + escapeHTML(vinculo.status) + "\">"
                     + escapeHTML(situacao.acao) + "</button></td>"
                     + "</tr>";
@@ -1007,7 +1038,13 @@ async function loadTutorDisciplinas() {
             : button.getAttribute("data-status") === "ATIVA"
                 ? "Deixar de atender " + nome + "? Você some da busca dessa disciplina; tutorias já marcadas continuam."
                 : "Remover " + nome + " da lista?";
-        if (!confirm(pergunta)) return;
+        if (!(await confirmar({
+            titulo: button.textContent.trim() + "?",
+            mensagem: pergunta,
+            confirmar: button.textContent.trim(),
+            cancelar: "Voltar",
+            perigo: true
+        }))) return;
 
         button.disabled = true;
         try {
@@ -1062,14 +1099,15 @@ async function loadAdminDisciplinas() {
         hideLoader();
 
         if (!disciplinas.length) {
-            tabela.innerHTML = "<tbody><tr><td><div class=\"empty-state\">Nenhuma disciplina cadastrada.</div></td></tr></tbody>";
+            tabela.innerHTML = "<tbody><tr><td>" + estadoVazio("Nenhuma disciplina cadastrada",
+                "Adicione acima as disciplinas que os tutores poderão atender.") + "</td></tr></tbody>";
             return;
         }
         tabela.innerHTML = "<thead><tr><th>Disciplina</th><th>Ações</th></tr></thead><tbody>"
             + disciplinas.map(function (d) {
                 return "<tr>"
-                    + "<td>" + escapeHTML(d.nome) + "</td>"
-                    + "<td><div class=\"admin-actions\">"
+                    + "<td class=\"td-titulo\" data-label=\"Disciplina\">" + escapeHTML(d.nome) + "</td>"
+                    + "<td data-label=\"\"><div class=\"admin-actions\">"
                     + "<button class=\"btn secondary sm\" type=\"button\" data-action=\"renomear\" data-id=\"" + escapeHTML(d.id) + "\" data-nome=\"" + escapeHTML(d.nome) + "\">Renomear</button>"
                     + "<button class=\"btn outline-danger sm\" type=\"button\" data-action=\"excluir\" data-id=\"" + escapeHTML(d.id) + "\" data-nome=\"" + escapeHTML(d.nome) + "\">Excluir</button>"
                     + "</div></td></tr>";
@@ -1085,12 +1123,22 @@ async function loadAdminDisciplinas() {
 
         try {
             if (button.getAttribute("data-action") === "renomear") {
-                const novoNome = prompt("Novo nome para \"" + nome + "\":", nome);
+                const novoNome = await pedirTexto({
+                    titulo: "Renomear disciplina",
+                    rotulo: "Novo nome",
+                    valor: nome,
+                    confirmar: "Salvar"
+                });
                 if (!novoNome || novoNome.trim() === nome) return;
                 await renomearDisciplina(id, novoNome.trim());
                 showFeedback("feedback", "Disciplina renomeada para " + novoNome.trim() + ".", "success");
             } else {
-                if (!confirm("Excluir a disciplina " + nome + "?")) return;
+                if (!(await confirmar({
+                    titulo: "Excluir a disciplina?",
+                    mensagem: nome + " sai da lista de disciplinas.",
+                    confirmar: "Excluir",
+                    perigo: true
+                }))) return;
                 await excluirDisciplina(id);
                 showFeedback("feedback", nome + " foi excluída.", "success");
             }
@@ -1207,7 +1255,7 @@ async function loadAdminAvaliacoes() {
         });
         updatePageSubtitle(plural(lista.length, "tutor", "tutores") + " · "
             + plural(avaliacoes.length, "avaliação no total", "avaliações no total")
-            + (avaliacoes.length ? " · média geral " + computeAverageRating(avaliacoes) : ""));
+            + (avaliacoes.length ? " · média geral " + computeAverageRating(avaliacoes).replace(".", ",") : ""));
         renderAvaliacoesPorTutor("avaliacoesPorTutor", lista);
     };
 
@@ -1256,7 +1304,8 @@ async function loadAdminUsuarios() {
     });
 
     if (!visiveis.length) {
-        table.innerHTML = "<tbody><tr><td colspan=\"6\"><div class=\"empty-state\">Nenhum usuário encontrado.</div></td></tr></tbody>";
+        table.innerHTML = "<tbody><tr><td colspan=\"5\">" + estadoVazio("Nenhum usuário neste filtro",
+            "Escolha outro filtro acima para ver mais pessoas.") + "</td></tr></tbody>";
         return;
     }
 
@@ -1279,19 +1328,18 @@ async function loadAdminUsuarios() {
             ? "<button class=\"btn secondary sm\" type=\"button\" data-action=\"link-senha\" data-usuario-id=\"" + id + "\" title=\"Gerar link para a pessoa criar uma nova senha\">Link de senha</button>"
             : "";
         return "<tr>"
-            + "<td>#" + escapeHTML(usuario.id) + "</td>"
-            + "<td>" + escapeHTML(usuario.nome) + "</td>"
-            + "<td>" + escapeHTML(usuario.email) + "</td>"
-            + "<td><span class=\"badge" + (usuario.tipo === "ADMIN" ? " neutral" : "") + "\">" + escapeHTML(TIPO_LABEL[usuario.tipo] || usuario.tipo) + "</span></td>"
-            + "<td>" + usuarioStatusBadge(usuario.status) + "</td>"
-            + "<td><div class=\"admin-actions\">"
+            + "<td class=\"td-titulo\" data-label=\"Nome\">" + escapeHTML(usuario.nome) + "</td>"
+            + "<td data-label=\"E-mail\">" + escapeHTML(usuario.email) + "</td>"
+            + "<td data-label=\"Tipo\"><span class=\"badge" + (usuario.tipo === "ADMIN" ? " neutral" : "") + "\">" + escapeHTML(TIPO_LABEL[usuario.tipo] || usuario.tipo) + "</span></td>"
+            + "<td data-label=\"Status\">" + usuarioStatusBadge(usuario.status) + "</td>"
+            + "<td data-label=\"\"><div class=\"admin-actions\">"
             + botaoEditar
             + botaoSenha
             + acaoConta
             + "</div></td></tr>";
     }).join("");
 
-    table.innerHTML = "<thead><tr><th>ID</th><th>Nome</th><th>Email</th><th>Tipo</th><th>Status</th><th>Ações</th></tr></thead><tbody>" + rows + "</tbody>";
+    table.innerHTML = "<thead><tr><th>Nome</th><th>E-mail</th><th>Tipo</th><th>Status</th><th>Ações</th></tr></thead><tbody>" + rows + "</tbody>";
 
     function porId(id) {
         return usuarios.find(function (u) { return String(u.id) === String(id); });
@@ -1303,12 +1351,11 @@ async function loadAdminUsuarios() {
             if (!usuario) return;
 
             const tipo = (TIPO_LABEL[usuario.tipo] || "usuário").toLowerCase();
-            const mensagem = "Inativar o " + tipo + " " + usuario.nome + " (" + usuario.email + ")?\n\n"
-                + "A conta deixa de fazer login. "
+            const mensagem = usuario.nome + " (" + usuario.email + ") deixa de fazer login. "
                 + (AVISO_INATIVACAO[usuario.tipo] || "")
                 + "\n\nO histórico de sessões, as avaliações e as mensagens do chat ficam guardados, "
                 + "e a conta pode ser reativada depois.";
-            if (!confirm(mensagem)) return;
+            if (!(await confirmar({ titulo: "Inativar este " + tipo + "?", mensagem: mensagem, confirmar: "Inativar", perigo: true }))) return;
 
             try {
                 await inativarUsuario(usuario.id);
@@ -1325,8 +1372,12 @@ async function loadAdminUsuarios() {
             const usuario = porId(button.getAttribute("data-usuario-id"));
             if (!usuario) return;
 
-            if (!confirm("Reativar " + usuario.nome + "? A conta volta a fazer login."
-                    + (usuario.tipo === "TUTOR" ? "\n\nOs horários cancelados não voltam: o tutor precisa abrir novos." : ""))) {
+            if (!(await confirmar({
+                titulo: "Reativar " + usuario.nome + "?",
+                mensagem: "A conta volta a fazer login."
+                    + (usuario.tipo === "TUTOR" ? "\n\nOs horários cancelados não voltam: o tutor precisa abrir novos." : ""),
+                confirmar: "Reativar"
+            }))) {
                 return;
             }
 
@@ -1346,12 +1397,16 @@ async function loadAdminUsuarios() {
             const usuario = porId(button.getAttribute("data-usuario-id"));
             if (!usuario) return;
 
-            const confirmacao = prompt(
-                "Apagar os dados pessoais de " + usuario.nome + " (" + usuario.email + ")?\n\n"
-                + "Use apenas a pedido do próprio usuário, feito na secretaria.\n\n"
-                + "O nome e o e-mail serão apagados e a conta não poderá ser reativada. "
-                + "O histórico de sessões, as avaliações e as mensagens continuam, como \"Usuário removido\".\n\n"
-                + "ESTA AÇÃO NÃO PODE SER DESFEITA. Digite APAGAR para confirmar:");
+            const confirmacao = await pedirTexto({
+                titulo: "Apagar os dados de " + usuario.nome + "?",
+                mensagem: "Use apenas a pedido do próprio usuário, feito na secretaria (" + usuario.email + ").\n\n"
+                    + "O nome e o e-mail serão apagados e a conta não poderá ser reativada. "
+                    + "O histórico de sessões, as avaliações e as mensagens continuam, como \"Usuário removido\".\n\n"
+                    + "Esta ação não pode ser desfeita.",
+                rotulo: "Digite APAGAR para confirmar",
+                confirmar: "Apagar dados",
+                perigo: true
+            });
             if (confirmacao === null) return;
             if (confirmacao.trim().toUpperCase() !== "APAGAR") {
                 showFeedback("feedback", "Confirmação incorreta. Nenhum dado foi apagado.", "error");
@@ -1373,9 +1428,12 @@ async function loadAdminUsuarios() {
             const usuario = porId(button.getAttribute("data-usuario-id"));
             if (!usuario) return;
 
-            if (!confirm("Gerar um link para " + usuario.nome + " criar uma nova senha?\n\n"
-                    + "Entregue o link somente à própria pessoa (pessoalmente ou pelo e-mail institucional). "
-                    + "Ele vale por 30 minutos e funciona uma única vez.")) {
+            if (!(await confirmar({
+                titulo: "Gerar link de nova senha?",
+                mensagem: "Entregue o link somente a " + usuario.nome + " (pessoalmente ou pelo e-mail institucional). "
+                    + "Ele vale por 30 minutos e funciona uma única vez.",
+                confirmar: "Gerar link"
+            }))) {
                 return;
             }
 
@@ -1383,8 +1441,15 @@ async function loadAdminUsuarios() {
                 const resposta = await gerarLinkRedefinicaoSenha(usuario.id);
                 const link = new URL("../redefinir-senha.html?token=" + encodeURIComponent(resposta.token),
                     window.location.href).href;
-                try { await navigator.clipboard.writeText(link); } catch (_) { /* sem permissao: fica o prompt */ }
-                prompt("Link copiado. Envie para " + usuario.email + " (válido por 30 minutos):", link);
+                let copiado = true;
+                try { await navigator.clipboard.writeText(link); } catch (_) { copiado = false; }
+                await abrirDialogo({
+                    titulo: copiado ? "Link copiado" : "Link gerado",
+                    mensagem: "Envie para " + usuario.email + ". Vale por 30 minutos.",
+                    campo: { rotulo: "Link de nova senha", valor: link, somenteLeitura: true },
+                    confirmar: "Concluir",
+                    semCancelar: true
+                });
             } catch (error) {
                 showFeedback("feedback", error.message, "error");
             }
@@ -1396,13 +1461,19 @@ async function loadAdminUsuarios() {
             const usuario = porId(button.getAttribute("data-usuario-id"));
             if (!usuario) return;
 
-            const novoNome = prompt("Novo nome:", usuario.nome);
-            if (!novoNome) return;
+            const novoNome = await pedirTexto({
+                titulo: "Editar nome",
+                rotulo: "Nome completo",
+                valor: usuario.nome,
+                confirmar: "Salvar"
+            });
+            if (!novoNome || !novoNome.trim() || novoNome.trim() === usuario.nome) return;
 
             try {
                 // Envia so o nome: a senha nunca muda por esta tela
-                await putJSON("/usuario/" + usuario.id, { nome: novoNome });
+                await putJSON("/usuario/" + usuario.id, { nome: novoNome.trim() });
                 await loadAdminUsuarios();
+                toast("Nome atualizado.", "success");
             } catch (error) {
                 showFeedback("feedback", error.message, "error");
             }

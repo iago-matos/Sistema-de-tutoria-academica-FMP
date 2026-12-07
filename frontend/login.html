@@ -15,7 +15,7 @@
     <div class="auth-card">
         <div class="auth-brand">
             <div class="brand-mark">
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;color:#fff;"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
             </div>
             <strong>Tutoria Acadêmica</strong>
         </div>
@@ -24,14 +24,14 @@
             <h2>Bem-vindo de volta</h2>
 
             <!-- Aparece quando o backend tem GOOGLE_CLIENT_ID configurado -->
-            <div id="googleLogin" class="google-login" style="display:none;">
+            <div id="googleLogin" class="google-login" hidden>
                 <div id="googleButton" class="google-button"></div>
                 <div class="auth-divider"><span>ou entre com e-mail e senha</span></div>
             </div>
 
             <form id="loginForm" onsubmit="handleLoginSubmit(event)">
                 <div class="field">
-                    <label for="email">Email</label>
+                    <label for="email">E-mail</label>
                     <input type="email" id="email" required placeholder="seu@email.com">
                 </div>
                 <div class="field">
@@ -44,13 +44,13 @@
         </div>
 
         <!-- RF02: recuperacao de senha -->
-        <div id="esqueciArea" style="display:none;">
+        <div id="esqueciArea" hidden>
             <h2>Esqueci minha senha</h2>
             <p class="muted auth-texto" id="esqueciGoogle">
                 Estudantes e tutores que entram com a conta Google institucional não precisam de senha:
                 use o botão <strong>Fazer login com o Google</strong>.
             </p>
-            <form id="esqueciForm" class="auth-form-espacado" onsubmit="handleEsqueciSenhaSubmit(event)" style="display:none;">
+            <form id="esqueciForm" class="auth-form-espacado" onsubmit="handleEsqueciSenhaSubmit(event)" hidden>
                 <p class="muted auth-texto">Informe o e-mail da sua conta. Enviaremos um link para criar uma nova senha.</p>
                 <div class="field">
                     <label for="esqueciEmail">E-mail</label>
@@ -58,7 +58,7 @@
                 </div>
                 <button class="btn" type="submit" id="esqueciEnviar">Enviar link</button>
             </form>
-            <p class="muted auth-texto" id="esqueciSemEmail" style="display:none;">
+            <p class="muted auth-texto" id="esqueciSemEmail" hidden>
                 Se você entra com e-mail e senha, peça à <strong>coordenação</strong> um link de redefinição.
                 O link vale por 30 minutos e funciona uma única vez.
             </p>
@@ -66,7 +66,7 @@
         </div>
 
         <!-- Primeiro acesso com Google: escolha do perfil -->
-        <div id="googleCadastro" style="display:none;">
+        <div id="googleCadastro" hidden>
             <h2>Complete seu cadastro</h2>
             <p class="google-identidade">
                 <strong id="googleCadastroNome"></strong>
@@ -80,24 +80,24 @@
                         <option value="TUTOR">Tutor</option>
                     </select>
                 </div>
-                <div class="field" id="campoDisciplina" style="display:none;">
+                <div class="field" id="campoDisciplina" hidden>
                     <label for="disciplina">Disciplina em que vai ser tutor</label>
                     <select id="disciplina">
                         <option value="">Carregando...</option>
                     </select>
                     <span class="field-hint">Depois de aprovado, você pode pedir outras na guia Disciplinas.</span>
                 </div>
-                <p class="muted" style="font-size:0.85rem;" id="avisoTipo"></p>
+                <p class="muted u-small" id="avisoTipo"></p>
                 <button class="btn" type="submit">Concluir cadastro</button>
                 <button class="btn ghost" type="button" onclick="cancelarCadastroGoogle()">Voltar</button>
             </form>
         </div>
 
-        <div id="feedback" style="display:none;margin-top:12px;"></div>
+        <div id="feedback" class="feedback" role="status" hidden></div>
         <p class="auth-footer" id="authFooter">
             Não possui cadastro? <a href="signup.html">Cadastrar-se</a>
         </p>
-        <p class="auth-footer" style="margin-top:8px;">
+        <p class="auth-footer u-mt-8">
             <a href="ajuda.html" target="_blank" rel="noopener">Ajuda</a> · <a href="privacidade.html">Privacidade</a>
         </p>
     </div>

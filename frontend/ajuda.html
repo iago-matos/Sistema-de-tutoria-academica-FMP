@@ -14,10 +14,10 @@
         .manual h1 { font-size: 1.75rem; letter-spacing: -0.02em; color: var(--dark); margin-bottom: 6px; }
         .manual-intro { color: var(--muted); margin-bottom: 20px; }
         .manual-indice { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
-        .manual-indice a { padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--white); font-size: 0.875rem; font-weight: 600; color: var(--dark); }
+        .manual-indice a { padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: 0.875rem; font-weight: 600; color: var(--dark); }
         .manual-indice a:hover { border-color: var(--blue); color: var(--blue); }
-        .manual section { background: var(--white); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 24px clamp(18px, 4vw, 32px); margin-bottom: 20px; scroll-margin-top: 16px; }
-        .manual section:target { border-color: var(--blue); box-shadow: 0 0 0 3px rgb(20 136 202 / 0.12); }
+        .manual section { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 24px clamp(18px, 4vw, 32px); margin-bottom: 20px; scroll-margin-top: 16px; }
+        .manual section:target { border-color: var(--blue); box-shadow: 0 0 0 3px var(--focus-ring); }
         .manual h2 { font-size: 1.25rem; color: var(--dark); letter-spacing: -0.01em; margin-bottom: 4px; }
         .manual h3 { font-size: 1rem; color: var(--dark); margin: 22px 0 6px; }
         .manual p, .manual li { line-height: 1.65; }
@@ -25,7 +25,7 @@
         .manual li + li { margin-top: 4px; }
         .manual .secao-sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 8px; }
         .manual kbd, .manual .ui { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font: inherit; font-size: 0.85em; font-weight: 600; color: var(--dark); }
-        .manual .dica { margin-top: 14px; padding: 12px 14px; border-left: 4px solid var(--blue); background: #eff6ff; border-radius: 6px; font-size: 0.9rem; }
+        .manual .dica { margin-top: 14px; padding: 12px 14px; border-left: 4px solid var(--blue); background: var(--accent-soft); border-radius: 6px; font-size: 0.9rem; }
         .manual table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.9rem; }
         .manual th, .manual td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
         .manual th { color: var(--muted); font-weight: 600; font-size: 0.8125rem; }
@@ -100,7 +100,7 @@
                 <tr><td>Cancelada</td><td>O tutor recusou ou cancelou a sessão.</td></tr>
             </tbody>
         </table>
-        <p style="margin-top:10px;">Para desistir, use <span class="ui">Cancelar agendamento</span>. O cancelamento só pode ser feito <strong>até o dia anterior</strong> à tutoria, e o horário volta a ficar livre para outros estudantes.</p>
+        <p class="u-mt-12">Para desistir, use <span class="ui">Cancelar agendamento</span>. O cancelamento só pode ser feito <strong>até o dia anterior</strong> à tutoria, e o horário volta a ficar livre para outros estudantes.</p>
 
         <h3>Avaliar uma tutoria</h3>
         <ol>
@@ -128,7 +128,7 @@
 
         <h3>Abrir horários na agenda</h3>
         <ol>
-            <li>Na guia <span class="ui">Agenda</span>, clique em um horário vazio. Cada sessão tem 1 hora.</li>
+            <li>Na guia <span class="ui">Agenda</span>, clique no espaço vazio de um dia e escolha o horário de início. Cada sessão tem 1 hora. Clique no número do dia para ver todas as sessões dele.</li>
             <li>Escolha a <strong>disciplina</strong> do horário. Se você atende mais de uma, o horário aparece para os estudantes só na disciplina escolhida.</li>
             <li>Se quiser atender online, cole o link da videoconferência (Meet, Teams...). Sem link, a tutoria é só presencial.</li>
             <li>Escreva observações, se precisar (ex.: "revisão para a prova"). O horário fica <strong>Livre</strong> para os estudantes.</li>

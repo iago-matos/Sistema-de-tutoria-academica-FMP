@@ -126,20 +126,19 @@ async function requireAuth(expectedTipo) {
     }
 }
 
+// classe: "error-state" (erro) ou "success-state" (deu certo)
 function mostrarFeedback(texto, classe) {
     const feedback = document.getElementById("feedback");
-    if (!feedback) {
-        alert(texto);
-        return;
-    }
+    if (!feedback) return;
     feedback.textContent = texto;
-    feedback.className = classe;
-    feedback.style.display = "block";
+    feedback.className = "feedback " + classe;
+    feedback.setAttribute("role", classe === "error-state" ? "alert" : "status");
+    feedback.hidden = false;
 }
 
 function esconderFeedback() {
     const feedback = document.getElementById("feedback");
-    if (feedback) feedback.style.display = "none";
+    if (feedback) feedback.hidden = true;
 }
 
 // Depois que o token foi salvo: carrega o usuario e vai para o painel dele
@@ -159,7 +158,7 @@ async function handleLoginSubmit(event) {
         await loginRequest(email, senha);
         await concluirLogin();
     } catch (error) {
-        mostrarFeedback(error.message || "Nao foi possivel entrar", "error-state");
+        mostrarFeedback(error.message || "Não foi possível entrar.", "error-state");
     }
 }
 
@@ -181,7 +180,7 @@ function carregarScriptGoogle() {
         script.src = GOOGLE_SCRIPT_URL;
         script.async = true;
         script.onload = resolve;
-        script.onerror = function () { reject(new Error("Nao foi possivel carregar o login do Google")); };
+        script.onerror = function () { reject(new Error("Não foi possível carregar o login do Google.")); };
         document.head.appendChild(script);
     });
 }
@@ -214,13 +213,13 @@ let loginConfig = null;
 
 function mostrarEsqueciSenha() {
     esconderFeedback();
-    document.getElementById("loginArea").style.display = "none";
-    document.getElementById("esqueciArea").style.display = "";
+    document.getElementById("loginArea").hidden = true;
+    document.getElementById("esqueciArea").hidden = false;
 
     const porEmail = Boolean(loginConfig && loginConfig.recuperacaoSenhaPorEmail);
-    document.getElementById("esqueciGoogle").style.display = loginConfig && loginConfig.googleClientId ? "" : "none";
-    document.getElementById("esqueciForm").style.display = porEmail ? "" : "none";
-    document.getElementById("esqueciSemEmail").style.display = porEmail ? "none" : "";
+    document.getElementById("esqueciGoogle").hidden = !(loginConfig && loginConfig.googleClientId);
+    document.getElementById("esqueciForm").hidden = !porEmail;
+    document.getElementById("esqueciSemEmail").hidden = porEmail;
 
     const email = document.getElementById("email").value;
     if (porEmail) {
@@ -232,8 +231,8 @@ function mostrarEsqueciSenha() {
 
 function voltarParaLogin() {
     esconderFeedback();
-    document.getElementById("esqueciArea").style.display = "none";
-    document.getElementById("loginArea").style.display = "";
+    document.getElementById("esqueciArea").hidden = true;
+    document.getElementById("loginArea").hidden = false;
 }
 
 async function handleEsqueciSenhaSubmit(event) {
@@ -242,7 +241,7 @@ async function handleEsqueciSenhaSubmit(event) {
     botao.disabled = true;
     try {
         const resposta = await esqueciSenhaRequest(document.getElementById("esqueciEmail").value.trim());
-        mostrarFeedback(resposta.message, "loading-state");
+        mostrarFeedback(resposta.message, "success-state");
     } catch (error) {
         mostrarFeedback(error.message, "error-state");
     } finally {
@@ -287,7 +286,7 @@ async function initLoginPage() {
     google.accounts.id.initialize(opcoesGoogle);
 
     const area = document.getElementById("googleLogin");
-    area.style.display = "";
+    area.hidden = false;
 
     const alvo = document.getElementById("googleButton");
     google.accounts.id.renderButton(alvo, {
@@ -326,23 +325,23 @@ async function enviarLoginGoogle(payload) {
 
         // AGUARDANDO_APROVACAO: cadastro de tutor enviado
         cancelarCadastroGoogle();
-        mostrarFeedback(resultado.message, "loading-state");
+        mostrarFeedback(resultado.message, "success-state");
     } catch (error) {
-        mostrarFeedback(error.message || "Nao foi possivel entrar com o Google", "error-state");
+        mostrarFeedback(error.message || "Não foi possível entrar com o Google.", "error-state");
     }
 }
 
 function mostrarCadastroGoogle(resultado) {
-    document.getElementById("loginArea").style.display = "none";
-    document.getElementById("googleCadastro").style.display = "";
+    document.getElementById("loginArea").hidden = true;
+    document.getElementById("googleCadastro").hidden = false;
     document.getElementById("googleCadastroNome").textContent = resultado.nome;
     document.getElementById("googleCadastroEmail").textContent = resultado.email;
 }
 
 function cancelarCadastroGoogle() {
     googleCredential = null;
-    document.getElementById("googleCadastro").style.display = "none";
-    document.getElementById("loginArea").style.display = "";
+    document.getElementById("googleCadastro").hidden = true;
+    document.getElementById("loginArea").hidden = false;
 }
 
 async function handleGoogleCadastroSubmit(event) {
@@ -369,8 +368,8 @@ async function initSignupPage() {
     try {
         const config = await fetchLoginConfig();
         if (!config.cadastroComSenha) {
-            document.getElementById("signupForm").style.display = "none";
-            document.getElementById("signupDesativado").style.display = "";
+            document.getElementById("signupForm").hidden = true;
+            document.getElementById("signupDesativado").hidden = false;
         }
     } catch (error) {
         // Backend fora do ar: mantem o formulario; o erro aparece ao enviar
@@ -407,7 +406,7 @@ function bindTipoCadastro() {
 
     function atualizarCampos() {
         const tutor = tipo.value === "TUTOR";
-        document.getElementById("campoDisciplina").style.display = tutor ? "" : "none";
+        document.getElementById("campoDisciplina").hidden = !tutor;
         document.getElementById("disciplina").required = tutor;
 
         const aviso = document.getElementById("avisoTipo");
@@ -433,28 +432,17 @@ async function handleSignupSubmit(event) {
         tipo: tipo,
         disciplinaId: tipo === "TUTOR" ? Number(document.getElementById("disciplina").value) : null
     };
-    const feedback = document.getElementById("feedback");
-
     try {
         await signupRequest(payload);
 
-        if (feedback) {
-            feedback.textContent = "Cadastro enviado! Você poderá entrar assim que um administrador aprovar seu acesso.";
-            feedback.className = "loading-state";
-            feedback.style.display = "block";
-        }
+        mostrarFeedback("Cadastro enviado! Você poderá entrar assim que a coordenação aprovar seu acesso. "
+            + "Levando você para o login...", "success-state");
 
         setTimeout(function () {
             window.location.href = resolveRelativePath("login.html");
         }, 3500);
     } catch (error) {
-        if (feedback) {
-            feedback.textContent = error.message || "Erro ao cadastrar";
-            feedback.className = "error-state";
-            feedback.style.display = "block";
-        } else {
-            alert(error.message || "Erro ao cadastrar");
-        }
+        mostrarFeedback(error.message || "Não foi possível concluir o cadastro.", "error-state");
     }
 }
 

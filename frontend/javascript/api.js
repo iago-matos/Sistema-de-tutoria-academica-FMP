@@ -7,6 +7,52 @@ const API_BASE = ["localhost", "127.0.0.1"].includes(window.location.hostname)
     ? API_LOCAL
     : API_PRODUCAO;
 
+// ── Botao ocupado ─────────────────────────────────────────────────────────
+// O botao que disparou uma acao (POST/PUT/DELETE) mostra um indicador e fica
+// desabilitado ate a resposta chegar: evita clique duplo e da retorno imediato
+// ao toque (HIG: "feedback"). Vale para todas as telas sem mexer em cada handler.
+let ultimoAcionador = null;
+
+document.addEventListener("click", function (event) {
+    const botao = event.target.closest ? event.target.closest("button, .btn") : null;
+    ultimoAcionador = botao ? { el: botao, em: Date.now() } : null;
+}, true);
+
+document.addEventListener("submit", function (event) {
+    const botao = event.submitter || event.target.querySelector("[type='submit']");
+    ultimoAcionador = botao ? { el: botao, em: Date.now() } : null;
+}, true);
+
+function marcarBotaoOcupado() {
+    const acionador = ultimoAcionador;
+    if (!acionador || Date.now() - acionador.em > 2000) return null;
+    const botao = acionador.el;
+    if (!botao.isConnected || botao.getAttribute("aria-busy") === "true" || botao.closest(".dialogo, .toast")) return null;
+
+    const tinhaDisabled = "disabled" in botao;
+    const estavaDesabilitado = tinhaDisabled && botao.disabled;
+    botao.setAttribute("aria-busy", "true");
+    if (tinhaDisabled) botao.disabled = true;
+
+    return function () {
+        botao.removeAttribute("aria-busy");
+        if (tinhaDisabled && !estavaDesabilitado) botao.disabled = false;
+    };
+}
+
+// fetch com: botao ocupado nas acoes e mensagem clara quando nao ha conexao
+async function fetchApi(url, options) {
+    const metodo = String((options && options.method) || "GET").toUpperCase();
+    const liberar = metodo === "GET" ? null : marcarBotaoOcupado();
+    try {
+        return await fetch(url, options);
+    } catch (networkErr) {
+        throw new Error("Sem conexão com o servidor. Confira sua internet e tente de novo em instantes.");
+    } finally {
+        if (liberar) liberar();
+    }
+}
+
 function getToken() {
     return localStorage.getItem("Authorization");
 }
@@ -64,20 +110,22 @@ async function requestJSON(route, options) {
 
     let response;
     try {
-        response = await fetch(API_BASE + route, config);
+        response = await fetchApi(API_BASE + route, config);
     } catch (networkErr) {
-        throw new Error("Sem conexão com o servidor. Verifique se o backend está rodando.");
+        throw new Error("Sem conexão com o servidor. Confira sua internet e tente de novo em instantes.");
     }
 
     if (handleUnauthorized(response)) {
-        throw new Error("Sessao expirada");
+        throw new Error("Sua sessão expirou. Entre novamente.");
     }
 
     if (!response.ok) {
         const detail = await readErrorMessage(response);
         const message = detail
             ? detail
-            : "Falha ao carregar " + route + " (" + response.status + ")";
+            : (response.status >= 500
+                ? "O servidor teve um problema. Tente de novo em instantes."
+                : "Não foi possível concluir a ação (erro " + response.status + ").");
         throw new Error(message);
     }
 
@@ -113,7 +161,7 @@ async function deleteJSON(route) {
 }
 
 async function loginRequest(email, senha) {
-    const response = await fetch(API_BASE + "/login", {
+    const response = await fetchApi(API_BASE + "/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email, senha: senha })
@@ -121,17 +169,17 @@ async function loginRequest(email, senha) {
 
     // 403: senha correta, mas cadastro pendente ou recusado. O backend explica o motivo.
     if (response.status === 403) {
-        throw new Error(await readErrorMessage(response) || "Acesso nao liberado");
+        throw new Error(await readErrorMessage(response) || "Seu acesso ainda não foi liberado.");
     }
 
     if (!response.ok) {
-        throw new Error("Email ou senha invalidos");
+        throw new Error("E-mail ou senha incorretos.");
     }
 
     const token = response.headers.get("Authorization");
 
     if (!token) {
-        throw new Error("Token nao recebido");
+        throw new Error("Não foi possível concluir o login. Tente de novo.");
     }
 
     localStorage.setItem("Authorization", token);
@@ -141,9 +189,9 @@ async function loginRequest(email, senha) {
 // Opcoes da tela de login: client ID do Google, dominio institucional e se o
 // cadastro com senha esta ligado. Rota publica.
 async function fetchLoginConfig() {
-    const response = await fetch(API_BASE + "/login/config");
+    const response = await fetchApi(API_BASE + "/login/config");
     if (!response.ok) {
-        throw new Error("Nao foi possivel carregar as opcoes de login");
+        throw new Error("Não foi possível carregar as opções de login.");
     }
     return response.json();
 }
@@ -153,17 +201,17 @@ async function fetchLoginConfig() {
 async function loginGoogleRequest(payload) {
     let response;
     try {
-        response = await fetch(API_BASE + "/login/google", {
+        response = await fetchApi(API_BASE + "/login/google", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload)
         });
     } catch (networkErr) {
-        throw new Error("Sem conexão com o servidor. Verifique se o backend está rodando.");
+        throw new Error("Sem conexão com o servidor. Confira sua internet e tente de novo em instantes.");
     }
 
     if (!response.ok) {
-        throw new Error(await readErrorMessage(response) || "Nao foi possivel entrar com o Google");
+        throw new Error(await readErrorMessage(response) || "Não foi possível entrar com o Google.");
     }
 
     const body = await response.json();
@@ -171,7 +219,7 @@ async function loginGoogleRequest(payload) {
     if (body.situacao === "AUTENTICADO") {
         const token = response.headers.get("Authorization");
         if (!token) {
-            throw new Error("Token nao recebido");
+            throw new Error("Não foi possível concluir o login. Tente de novo.");
         }
         localStorage.setItem("Authorization", token);
     }
@@ -180,14 +228,14 @@ async function loginGoogleRequest(payload) {
 }
 
 async function signupRequest(payload) {
-    const response = await fetch(API_BASE + "/usuario", {
+    const response = await fetchApi(API_BASE + "/usuario", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
     });
 
     if (!response.ok) {
-        throw new Error(await readErrorMessage(response) || "Erro ao cadastrar");
+        throw new Error(await readErrorMessage(response) || "Não foi possível concluir o cadastro.");
     }
 
     return response.json();
@@ -277,9 +325,9 @@ async function solicitarAgendamento(agendamentoId, modalidade, disciplinaId) {
 async function fetchDisciplinas() {
     let response;
     try {
-        response = await fetch(API_BASE + "/disciplina");
+        response = await fetchApi(API_BASE + "/disciplina");
     } catch (networkErr) {
-        throw new Error("Sem conexão com o servidor. Verifique se o backend está rodando.");
+        throw new Error("Sem conexão com o servidor. Confira sua internet e tente de novo em instantes.");
     }
     if (!response.ok) {
         throw new Error("Não foi possível carregar as disciplinas");
@@ -413,13 +461,13 @@ async function fetchNotificacoes() {
 async function esqueciSenhaRequest(email) {
     let response;
     try {
-        response = await fetch(API_BASE + "/login/esqueci-senha", {
+        response = await fetchApi(API_BASE + "/login/esqueci-senha", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ email: email })
         });
     } catch (networkErr) {
-        throw new Error("Sem conexão com o servidor. Tente novamente em instantes.");
+        throw new Error("Sem conexão com o servidor. Confira sua internet e tente de novo em instantes.");
     }
     if (!response.ok) {
         throw new Error(await readErrorMessage(response) || "Não foi possível enviar o pedido");
@@ -430,13 +478,13 @@ async function esqueciSenhaRequest(email) {
 async function redefinirSenhaRequest(token, novaSenha) {
     let response;
     try {
-        response = await fetch(API_BASE + "/login/redefinir-senha", {
+        response = await fetchApi(API_BASE + "/login/redefinir-senha", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ token: token, novaSenha: novaSenha })
         });
     } catch (networkErr) {
-        throw new Error("Sem conexão com o servidor. Tente novamente em instantes.");
+        throw new Error("Sem conexão com o servidor. Confira sua internet e tente de novo em instantes.");
     }
     if (!response.ok) {
         throw new Error(await readErrorMessage(response) || "Não foi possível redefinir a senha");

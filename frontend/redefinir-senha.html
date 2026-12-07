@@ -12,7 +12,7 @@
     <div class="auth-card">
         <div class="auth-brand">
             <div class="brand-mark">
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;color:#fff;"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
             </div>
             <strong>Tutoria Acadêmica</strong>
         </div>
@@ -33,7 +33,7 @@
             </form>
         </div>
 
-        <div id="feedback" style="display:none;margin-top:12px;"></div>
+        <div id="feedback" class="feedback" role="status" hidden></div>
         <p class="auth-footer"><a href="login.html">Voltar para o login</a></p>
     </div>
 
@@ -46,12 +46,13 @@
         function mostrar(texto, classe) {
             const feedback = document.getElementById("feedback");
             feedback.textContent = texto;
-            feedback.className = classe;
-            feedback.style.display = "block";
+            feedback.className = "feedback " + classe;
+            feedback.setAttribute("role", classe === "error-state" ? "alert" : "status");
+            feedback.hidden = false;
         }
 
         if (!token) {
-            document.getElementById("redefinirArea").style.display = "none";
+            document.getElementById("redefinirArea").hidden = true;
             mostrar("Link incompleto. Abra o link exatamente como recebeu ou peça um novo.", "error-state");
         }
 
@@ -67,8 +68,8 @@
             botao.disabled = true;
             try {
                 await redefinirSenhaRequest(token, novaSenha);
-                document.getElementById("redefinirArea").style.display = "none";
-                mostrar("Senha alterada! Você já pode entrar com a nova senha.", "loading-state");
+                document.getElementById("redefinirArea").hidden = true;
+                mostrar("Senha alterada! Você já pode entrar com a nova senha.", "success-state");
             } catch (error) {
                 mostrar(error.message, "error-state");
                 botao.disabled = false;

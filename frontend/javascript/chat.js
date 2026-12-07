@@ -289,7 +289,7 @@ async function enviarDoCampo() {
         chat.atual.ultimaMensagemEm = mensagem.enviadaEm;
         chat.conversas = [chat.atual].concat(chat.conversas.filter(function (c) { return c.id !== conversaId; }));
         renderListaDeConversas();
-        document.getElementById("chatFeedback").style.display = "none";
+        hideFeedback("chatFeedback");
     } catch (error) {
         showFeedback("chatFeedback", error.message, "error");
         // Pode ter sido encerrada enquanto a tela estava aberta

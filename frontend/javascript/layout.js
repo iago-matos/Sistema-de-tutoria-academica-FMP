@@ -15,6 +15,8 @@ const ICONS = {
     send:     '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>',
     award:    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.48 12.89 17 22l-5-3-5 3 1.52-9.11"/></svg>',
     swap:     '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
+    more:     '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/><circle cx="5" cy="12" r="1.2"/></svg>',
+    help:     '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
     lock:     '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'
 };
 
@@ -76,7 +78,8 @@ function renderSidebar(role, activeNav) {
     });
     const navItems = menu.map(function (item) {
         const activeClass = item.id === activeNav ? " active" : "";
-        return '<li><a class="nav-link' + activeClass + '" href="' + item.href + '">'
+        return '<li><a class="nav-link' + activeClass + '" href="' + item.href + '"'
+            + (item.id === activeNav ? ' aria-current="page"' : "") + ">"
             + icon(item.icon)
             + "<span>" + item.label + "</span>"
             + '<span class="notif-badge" data-badge="' + item.id + '" hidden></span>'
@@ -99,6 +102,8 @@ function renderSidebar(role, activeNav) {
         + icon("logout") + "<span>Sair</span></button>"
         + "</div>";
 
+    renderTabBar(role, activeNav, menu, user);
+
     // Botao "?" (canto da tela): abre o manual na secao do perfil
     if (!document.querySelector(".help-btn")) {
         const helpBtn = document.createElement("a");
@@ -110,6 +115,96 @@ function renderSidebar(role, activeNav) {
         helpBtn.setAttribute("aria-label", "Ajuda: abrir o manual do sistema");
         helpBtn.textContent = "?";
         document.body.appendChild(helpBtn);
+    }
+}
+
+// ── Barra de abas (celular) ─────────────────────────────────────────────────
+// Em telas estreitas a HIG usa uma barra de abas no rodape: ate 5 destinos,
+// icone + rotulo curto. Os 4 primeiros itens do menu viram abas; o resto, mais
+// "Área do tutor/estudante", "Alterar senha", "Ajuda" e "Sair", fica em "Mais".
+const ABAS_VISIVEIS = 4;
+
+function renderTabBar(role, activeNav, menu, user) {
+    const anterior = document.getElementById("tabbar");
+    if (anterior) anterior.remove();
+    const folhaAnterior = document.getElementById("maisSheet");
+    if (folhaAnterior) folhaAnterior.remove();
+
+    // "Mais" sempre existe (senha, ajuda, sair): no maximo 4 abas + "Mais" = 5
+    const cabe = menu.length <= ABAS_VISIVEIS;
+    const abas = cabe ? menu : menu.slice(0, ABAS_VISIVEIS);
+    const extras = cabe ? [] : menu.slice(ABAS_VISIVEIS);
+    const maisAtivo = extras.some(function (item) { return item.id === activeNav; });
+
+    const barra = document.createElement("nav");
+    barra.id = "tabbar";
+    barra.className = "tabbar";
+    barra.setAttribute("aria-label", "Menu principal");
+    barra.innerHTML = abas.map(function (item) {
+        const ativo = item.id === activeNav;
+        return '<a class="tab' + (ativo ? " active" : "") + '" href="' + item.href + '"' + (ativo ? ' aria-current="page"' : "") + ">"
+            + icon(item.icon)
+            + '<span class="tab-label">' + item.label + "</span>"
+            + '<span class="notif-badge" data-badge="' + item.id + '" hidden></span>'
+            + "</a>";
+    }).join("")
+        + '<button class="tab' + (maisAtivo ? " active" : "") + '" type="button" data-action="mais" aria-haspopup="dialog" aria-expanded="false">'
+        + icon("more") + '<span class="tab-label">Mais</span></button>';
+    document.body.appendChild(barra);
+
+    const linkExtra = function (item) {
+        const ativo = item.id === activeNav;
+        return '<li><a class="nav-link' + (ativo ? " active" : "") + '" href="' + item.href + '"' + (ativo ? ' aria-current="page"' : "") + ">"
+            + icon(item.icon) + "<span>" + item.label + "</span>"
+            + '<span class="notif-badge" data-badge="' + item.id + '" hidden></span></a></li>';
+    };
+    const trocar = botaoTrocarArea(role, user);
+
+    const folha = document.createElement("div");
+    folha.id = "maisSheet";
+    folha.className = "sheet-overlay";
+    folha.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="maisSheetTitulo">'
+        + '<div class="sheet-handle" aria-hidden="true"></div>'
+        + '<h2 class="sheet-title" id="maisSheetTitulo">Mais opções</h2>'
+        + (extras.length || trocar ? '<ul class="sheet-list">' + extras.map(linkExtra).join("") + (trocar ? "<li>" + trocar + "</li>" : "") + "</ul>" : "")
+        + '<ul class="sheet-list">'
+        + '<li><button class="nav-link" type="button" data-sheet="senha">' + icon("lock") + "<span>Alterar senha</span></button></li>"
+        + '<li><a class="nav-link" href="../ajuda.html#' + (AJUDA_ANCORA[role] || "inicio") + '" target="_blank" rel="noopener">' + icon("help") + "<span>Ajuda</span></a></li>"
+        + '<li><button class="nav-link sair" type="button" data-sheet="sair">' + icon("logout") + "<span>Sair</span></button></li>"
+        + "</ul></div>";
+    document.body.appendChild(folha);
+
+    const botaoMais = barra.querySelector("[data-action='mais']");
+    const fechar = function () {
+        if (!folha.classList.contains("open")) return;
+        folha.classList.remove("open");
+        botaoMais.setAttribute("aria-expanded", "false");
+        botaoMais.focus();
+    };
+    botaoMais.addEventListener("click", function () {
+        folha.classList.add("open");
+        botaoMais.setAttribute("aria-expanded", "true");
+        const primeiro = folha.querySelector(".nav-link");
+        if (primeiro) primeiro.focus();
+    });
+    folha.addEventListener("click", function (event) {
+        if (event.target === folha) fechar();
+    });
+    folha.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") fechar();
+    });
+    folha.querySelector("[data-sheet='senha']").addEventListener("click", function () {
+        fechar();
+        abrirModalSenha();
+    });
+    folha.querySelector("[data-sheet='sair']").addEventListener("click", function () {
+        logout();
+    });
+    const trocarNaFolha = folha.querySelector(".trocar-area");
+    if (trocarNaFolha) {
+        trocarNaFolha.addEventListener("click", function () {
+            lembrarArea(trocarNaFolha.getAttribute("data-perfil"));
+        });
     }
 }
 
@@ -155,7 +250,7 @@ function renderPageHeader(options) {
     }
 
     header.innerHTML = "<div>"
-        + '<h1 class="page-greeting">' + getGreeting() + ", " + escapeHTML(firstName) + " 👋</h1>"
+        + '<h1 class="page-greeting">' + getGreeting() + ", " + escapeHTML(firstName) + '<span aria-hidden="true"> 👋</span></h1>'
         + '<p class="page-date">' + formatLongDate(new Date()) + "</p>"
         + "</div>";
 }
@@ -209,7 +304,9 @@ async function atualizarNotificacoes() {
     const mensagens = notificacoesAtuais
         .filter(function (n) { return n.tipo === "MENSAGEM" && String(n.link).indexOf(role + "/") === 0; })
         .reduce(function (soma, n) { return soma + n.quantidade; }, 0);
-    definirBadge(document.querySelector("[data-badge='mensagens']"), mensagens);
+    document.querySelectorAll("[data-badge='mensagens']").forEach(function (badge) {
+        definirBadge(badge, mensagens);
+    });
 
     const painel = document.getElementById("notifPanel");
     if (painel && painel.classList.contains("open")) {
@@ -221,6 +318,8 @@ function definirBadge(elemento, quantidade) {
     if (!elemento) return;
     elemento.hidden = !quantidade;
     elemento.textContent = quantidade > 99 ? "99+" : String(quantidade || "");
+    // Numero solto nao diz nada para o leitor de tela
+    if (quantidade) elemento.setAttribute("aria-label", quantidade + (quantidade === 1 ? " nova" : " novas"));
 }
 
 function preencherPainelNotificacoes(painel) {
@@ -290,7 +389,7 @@ function criarModalSenha() {
         + senhaField("senhaAtual", "Senha atual", "current-password")
         + senhaField("novaSenha", "Nova senha", "new-password")
         + senhaField("confirmarSenha", "Confirme a nova senha", "new-password")
-        + '<div id="senhaFeedback" style="display:none;"></div>'
+        + '<div id="senhaFeedback" class="feedback" role="status" hidden></div>'
         + "</form>"
         + '<div class="modal-footer">'
         + '<button class="btn secondary" type="button" data-action="fechar-senha">Cancelar</button>'
@@ -342,7 +441,7 @@ function fecharModalSenha() {
     if (!overlay) return;
     overlay.classList.remove("open");
     document.getElementById("senhaForm").reset();
-    document.getElementById("senhaFeedback").style.display = "none";
+    document.getElementById("senhaFeedback").hidden = true;
 }
 
 function bindSearchInput(onSearch) {
