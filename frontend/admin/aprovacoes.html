@@ -16,9 +16,9 @@
         <aside class="sidebar" id="sidebar"></aside>
         <main class="main-panel">
             <header class="page-header" id="pageHeader"></header>
-            <div id="loading" class="loading-state">Carregando cadastros pendentes...</div>
-            <div id="feedback" style="display:none;margin-bottom:16px;"></div>
-            <div class="panel" style="margin-bottom:20px;">
+            <div id="loading" class="loading-state" role="status" aria-busy="true">Carregando cadastros pendentes...</div>
+            <div id="feedback" class="feedback" role="status" hidden></div>
+            <div class="panel u-mb-20">
                 <div class="panel-header"><h2>Cadastros</h2></div>
                 <div class="panel-body">
                     <div class="table-wrap"><table id="pendentesTable"></table></div>

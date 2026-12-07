@@ -16,47 +16,71 @@
     <aside class="sidebar" id="sidebar"></aside>
     <main class="main-panel">
         <header class="page-header" id="pageHeader"></header>
-        <div id="loading" class="loading-state" style="display:none;">Carregando agenda...</div>
-        <div id="feedback" style="display:none;margin-bottom:16px;"></div>
+        <div id="loading" class="loading-state" role="status" hidden>Carregando agenda...</div>
+        <div id="feedback" class="feedback" role="status" hidden></div>
 
         <!-- CALENDAR TOOLBAR -->
-        <div class="page-header-row" style="margin-bottom:16px;">
+        <div class="page-header-row u-mb-16">
             <div class="cal-legend">
                 <div class="cal-legend-item">
-                    <span class="cal-legend-dot" style="background:var(--success-bg);border:1.5px dashed #86efac;"></span>
+                    <span class="cal-legend-dot livre"></span>
                     <span>Livre</span>
                 </div>
                 <div class="cal-legend-item">
-                    <span class="cal-legend-dot" style="background:var(--warning);"></span>
+                    <span class="cal-legend-dot pendente"></span>
                     <span>Aguardando você</span>
                 </div>
                 <div class="cal-legend-item">
-                    <span class="cal-legend-dot" style="background:var(--blue);"></span>
+                    <span class="cal-legend-dot confirmado"></span>
                     <span>Confirmada</span>
                 </div>
                 <div class="cal-legend-item">
-                    <span class="cal-legend-dot" style="background:#0d9488;"></span>
+                    <span class="cal-legend-dot realizado"></span>
                     <span>Realizada</span>
                 </div>
             </div>
             <div class="cal-toolbar">
-                <div class="cal-week-nav">
-                    <button class="btn secondary sm" id="btnSemanaAnterior" type="button" aria-label="Semana anterior">‹</button>
+                <div class="cal-month-nav">
                     <button class="btn secondary sm" id="btnHoje" type="button">Hoje</button>
-                    <button class="btn secondary sm" id="btnProximaSemana" type="button" aria-label="Próxima semana">›</button>
-                    <span class="cal-week-label" id="calWeekLabel"></span>
+                    <button class="btn secondary sm cal-icon-btn" id="btnMesAnterior" type="button" aria-label="Mês anterior">‹</button>
+                    <button class="btn secondary sm cal-icon-btn" id="btnProximoMes" type="button" aria-label="Próximo mês">›</button>
+                    <h2 class="cal-month-label" id="calMonthLabel" aria-live="polite"></h2>
                 </div>
             </div>
         </div>
 
-        <!-- WEEK CALENDAR -->
+        <!-- MONTH CALENDAR (no estilo do Google Agenda) -->
         <div class="cal-wrap" id="calWrap">
-            <div class="cal-grid" id="calHeader">
-                <div class="cal-header-cell"></div>
-                <!-- days injected by JS -->
+            <div class="cal-weekdays" aria-hidden="true">
+                <div class="cal-weekday">Dom.</div>
+                <div class="cal-weekday">Seg.</div>
+                <div class="cal-weekday">Ter.</div>
+                <div class="cal-weekday">Qua.</div>
+                <div class="cal-weekday">Qui.</div>
+                <div class="cal-weekday">Sex.</div>
+                <div class="cal-weekday">Sáb.</div>
             </div>
-            <div class="cal-body" id="calBody">
-                <!-- rows injected by JS -->
+            <div class="cal-month" id="calMonth">
+                <!-- dias injetados pelo JS -->
+            </div>
+        </div>
+
+        <!-- MODAL Sessões do dia (aberto pelo "+N mais") -->
+        <div class="modal-overlay" id="diaOverlay">
+            <div class="modal" role="dialog" aria-modal="true" aria-labelledby="diaTitle">
+                <div class="modal-header">
+                    <div>
+                        <div class="modal-title" id="diaTitle"></div>
+                        <div class="modal-subtitle" id="diaSubtitle"></div>
+                    </div>
+                    <button class="modal-close" id="diaClose" type="button" aria-label="Fechar">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="day-list" id="diaLista"></div>
+                </div>
+                <div class="modal-footer" id="diaAcoes"></div>
             </div>
         </div>
 
@@ -99,16 +123,16 @@
                         </div>
                     </div>
                     <div class="field">
-                        <label for="modalLink">Link da videoconferência <span style="color:var(--subtle);font-weight:400;">(opcional)</span></label>
+                        <label for="modalLink">Link da videoconferência <span class="opcional">(opcional)</span></label>
                         <input type="url" id="modalLink" maxlength="500" inputmode="url" autocomplete="off"
                                placeholder="Cole aqui o link do Meet, Zoom, Teams...">
                         <span class="field-hint">Com link, o estudante escolhe entre presencial (na instituição) ou online. Sem link, a tutoria é só presencial.</span>
                     </div>
                     <div class="field">
-                        <label for="modalObs">Observações <span style="color:var(--subtle);font-weight:400;">(opcional)</span></label>
+                        <label for="modalObs">Observações <span class="opcional">(opcional)</span></label>
                         <textarea id="modalObs" maxlength="4000" placeholder="Ex: Revisão para a P1, trazer a lista de exercícios..."></textarea>
                     </div>
-                    <div id="modalFeedback" style="display:none;"></div>
+                    <div id="modalFeedback" class="feedback" role="status" hidden></div>
                 </form>
                 <div class="modal-footer">
                     <button class="btn secondary" id="modalCancel" type="button">Cancelar</button>
@@ -134,7 +158,7 @@
                 </div>
                 <div class="modal-body">
                     <dl class="detail-list" id="detalheLista"></dl>
-                    <div id="detalheFeedback" style="display:none;margin-top:12px;"></div>
+                    <div id="detalheFeedback" class="feedback" role="status" hidden></div>
                 </div>
                 <div class="modal-footer" id="detalheAcoes"></div>
             </div>
@@ -143,26 +167,11 @@
 </div>
 
 <script>
-// ── Agenda semanal do tutor ──────────────────────────────────
-// Das 7h às 22h (cursos noturnos). Toda sessão dura 1h.
-const HOUR_VALUES = Array.from({ length: 16 }, function (_, i) { return i + 7; });
-
-// O backend aceita sessões das 00h às 23h: se houver alguma fora da faixa
-// padrão nesta semana, a linha daquela hora aparece também (senão ela sumiria)
-function horasDaSemana(sessions, weekStart) {
-    const dias = [];
-    for (let i = 0; i < 7; i++) {
-        const d = new Date(weekStart);
-        d.setDate(d.getDate() + i);
-        dias.push(formatDate(d));
-    }
-    const horas = new Set(HOUR_VALUES);
-    sessions.forEach(function (s) {
-        if (s.hora && dias.includes(s.data)) horas.add(Number(s.hora.substring(0, 2)));
-    });
-    return Array.from(horas).sort(function (a, b) { return a - b; });
-}
-const DAYS_PT = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+// ── Agenda mensal do tutor (no estilo do Google Agenda) ──────
+// Cada dia mostra as sessões como "● 14:00 Nome". Toda sessão dura 1h.
+// Com muitas sessões no mesmo dia, as que não cabem vão para o "+N mais".
+const MAX_EVENTOS_POR_DIA = 3;
+const MESES_CURTOS = ['jan.','fev.','mar.','abr.','mai.','jun.','jul.','ago.','set.','out.','nov.','dez.'];
 const STATUS_LABEL = {
     DISPONIVEL: 'Livre',
     PENDENTE: 'Aguardando confirmação',
@@ -171,14 +180,11 @@ const STATUS_LABEL = {
     CANCELADO: 'Cancelada'
 };
 
-let currentWeekStart = getWeekStart(new Date());
+let currentMonth = inicioDoMes(new Date());
 let agendamentos = [];
 
-function getWeekStart(date) {
-    const d = new Date(date);
-    d.setDate(d.getDate() - d.getDay());
-    d.setHours(0, 0, 0, 0);
-    return d;
+function inicioDoMes(date) {
+    return new Date(date.getFullYear(), date.getMonth(), 1);
 }
 
 function formatDate(date) {
@@ -207,87 +213,102 @@ function isPast(dateStr, timeStr) {
     return new Date(dateStr + 'T' + timeStr) <= new Date();
 }
 
-function buildHeader(weekStart) {
-    const header = document.getElementById('calHeader');
-    let html = '<div class="cal-header-cell"></div>';
-    const today = formatDate(new Date());
-    for (let i = 0; i < 7; i++) {
-        const d = new Date(weekStart);
-        d.setDate(d.getDate() + i);
-        const isToday = formatDate(d) === today;
-        html += `<div class="cal-header-cell${isToday ? ' today' : ''}">
-            <div class="day-label">${DAYS_PT[d.getDay()]}</div>
-            <div class="day-num">${d.getDate()}</div>
-        </div>`;
-    }
-    header.innerHTML = html;
-
-    const end = new Date(weekStart);
-    end.setDate(end.getDate() + 6);
-    const fmt = { day: '2-digit', month: 'short' };
-    document.getElementById('calWeekLabel').textContent =
-        weekStart.toLocaleDateString('pt-BR', fmt) + ' – ' + end.toLocaleDateString('pt-BR', fmt);
+function isDiaPassado(dateStr) {
+    return dateStr < formatDate(new Date());
 }
 
-function sessionLabel(s) {
-    const disciplina = s.disciplina && s.disciplina.nome ? ' · ' + s.disciplina.nome : '';
-    if (s.status === 'DISPONIVEL') return 'Livre · ' + hhmm(s.hora) + disciplina;
-    const name = getEstudanteName(s).split(' ').slice(0, 2).join(' ');
-    return name + ' · ' + hhmm(s.hora) + disciplina + (s.modalidade === 'ONLINE' ? ' · Online' : '');
+function capitalizar(texto) {
+    return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
-// Mesma regra do backend: só endereços https://
-function linkValido(link) {
-    return !link || /^https:\/\/[^\s/]+/i.test(link);
+// Canceladas não ocupam a agenda: o horário fica livre para um novo
+function sessoesPorDia() {
+    const mapa = {};
+    agendamentos.forEach(function (s) {
+        if (s.status === 'CANCELADO' || !s.data) return;
+        (mapa[s.data] = mapa[s.data] || []).push(s);
+    });
+    Object.keys(mapa).forEach(function (dia) {
+        mapa[dia].sort(function (a, b) { return String(a.hora || '').localeCompare(String(b.hora || '')); });
+    });
+    return mapa;
 }
 
-function buildBody(weekStart, sessions) {
-    const body = document.getElementById('calBody');
-    // Canceladas não ocupam a agenda: o horário fica livre para um novo
-    const visiveis = sessions.filter(function (s) { return s.status !== 'CANCELADO'; });
-    let html = '';
-    horasDaSemana(visiveis, weekStart).forEach(function (hour) {
-        const hourStr = String(hour).padStart(2, '0');
-        html += '<div class="cal-row">';
-        html += `<div class="cal-time">${hour}h</div>`;
-        for (let col = 0; col < 7; col++) {
-            const d = new Date(weekStart);
-            d.setDate(d.getDate() + col);
-            const dateStr = formatDate(d);
-            const timeStr = hourStr + ':00';
-            const slot = visiveis.filter(function (s) {
-                return s.data === dateStr && s.hora && s.hora.startsWith(hourStr);
-            });
-            const past = isPast(dateStr, timeStr);
-            let inner = past ? '' : '<div class="cal-cell-add">+ Horário</div>';
-            slot.forEach(function (s) {
-                const css = String(s.status || '').toLowerCase();
-                const label = sessionLabel(s);
-                inner += `<div class="cal-session ${escapeHTML(css)}" data-session-id="${escapeHTML(s.id)}" title="${escapeHTML(label)}">${escapeHTML(label)}</div>`;
-            });
-            html += `<div class="cal-cell${past ? ' past' : ''}" data-date="${dateStr}" data-hour="${timeStr}">${inner}</div>`;
-        }
-        html += '</div>';
-    });
-    body.innerHTML = html;
+// Na célula cabe pouco: horário livre mostra a disciplina, horário reservado
+// mostra o estudante. O texto completo fica no title e no aria-label.
+function eventTitle(s) {
+    if (s.status === 'DISPONIVEL') return s.disciplina && s.disciplina.nome ? s.disciplina.nome : 'Livre';
+    return getEstudanteName(s).split(' ').slice(0, 2).join(' ');
+}
 
-    document.querySelectorAll('.cal-cell:not(.past)').forEach(function (cell) {
-        cell.addEventListener('click', function (e) {
-            if (e.target.closest('.cal-session')) return;
-            openModal(cell.dataset.date, cell.dataset.hour);
-        });
-    });
-    document.querySelectorAll('.cal-session').forEach(function (el) {
-        el.addEventListener('click', function (e) {
-            e.stopPropagation();
-            openDetalhe(Number(el.dataset.sessionId));
-        });
-    });
+function eventDescricao(s) {
+    const partes = [hhmm(s.hora) + ' – ' + hhmm(s.horaFim || addOneHour(hhmm(s.hora)))];
+    partes.push(s.status === 'DISPONIVEL' ? 'Livre' : getEstudanteName(s));
+    if (s.disciplina && s.disciplina.nome) partes.push(s.disciplina.nome);
+    if (s.modalidade === 'ONLINE') partes.push('Online');
+    if (s.status !== 'DISPONIVEL') partes.push(STATUS_LABEL[s.status] || '');
+    return partes.join(' · ');
+}
+
+function eventHTML(s) {
+    const css = String(s.status || '').toLowerCase();
+    const title = eventTitle(s);
+    const completo = eventDescricao(s);
+    return '<button type="button" class="cal-event ' + escapeHTML(css) + '" data-session-id="' + escapeHTML(s.id) + '"'
+        + ' title="' + escapeHTML(completo) + '" aria-label="' + escapeHTML(completo) + '">'
+        + '<span class="cal-event-dot" aria-hidden="true"></span>'
+        + '<span class="cal-event-time">' + escapeHTML(hhmm(s.hora)) + '</span>'
+        + '<span class="cal-event-title">' + escapeHTML(title) + '</span>'
+        + '</button>';
 }
 
 function renderCalendar() {
-    buildHeader(currentWeekStart);
-    buildBody(currentWeekStart, agendamentos);
+    const mes = currentMonth;
+    document.getElementById('calMonthLabel').textContent =
+        capitalizar(mes.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }));
+
+    // A grade começa no domingo da semana do dia 1 e termina no sábado da última semana
+    const inicio = new Date(mes);
+    inicio.setDate(1 - mes.getDay());
+    const diasNoMes = new Date(mes.getFullYear(), mes.getMonth() + 1, 0).getDate();
+    const semanas = Math.ceil((mes.getDay() + diasNoMes) / 7);
+    const hoje = formatDate(new Date());
+    const porDia = sessoesPorDia();
+
+    let html = '';
+    for (let i = 0; i < semanas * 7; i++) {
+        const d = new Date(inicio);
+        d.setDate(inicio.getDate() + i);
+        const dateStr = formatDate(d);
+        const classes = ['cal-day'];
+        if (d.getMonth() !== mes.getMonth()) classes.push('outside');
+        if (dateStr < hoje) classes.push('past');
+        if (dateStr === hoje) classes.push('today');
+
+        // Como no Google: o dia 1 de cada mês mostra também o mês ("1 dez.")
+        const numero = d.getDate() === 1 ? '1 ' + MESES_CURTOS[d.getMonth()] : String(d.getDate());
+        const nomeDoDia = d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+        const lista = porDia[dateStr] || [];
+        // Se não couber tudo, uma linha fica para o "+N mais"
+        const cabem = lista.length > MAX_EVENTOS_POR_DIA ? MAX_EVENTOS_POR_DIA - 1 : lista.length;
+        let eventos = lista.slice(0, cabem).map(eventHTML).join('');
+        if (lista.length > cabem) {
+            eventos += '<button type="button" class="cal-more" data-date="' + dateStr + '">+' + (lista.length - cabem) + ' mais</button>';
+        }
+
+        const resumo = lista.length === 0 ? 'nenhuma sessão'
+            : lista.length === 1 ? '1 sessão' : lista.length + ' sessões';
+        html += '<div class="' + classes.join(' ') + '" data-date="' + dateStr + '">'
+            + '<button type="button" class="cal-day-num" data-date="' + dateStr + '"'
+            + ' aria-label="' + escapeHTML(nomeDoDia + ', ' + resumo) + '"'
+            + (dateStr === hoje ? ' aria-current="date"' : '') + '>' + numero + '</button>'
+            + eventos + '</div>';
+    }
+
+    const grid = document.getElementById('calMonth');
+    grid.className = 'cal-month rows-' + semanas;
+    grid.innerHTML = html;
 }
 
 // Chamado pelo dashboard.js depois do login
@@ -301,23 +322,77 @@ function initAgenda(lista) {
 async function refreshCalendar() {
     try {
         agendamentos = await fetchMinhaAgenda();
-        document.getElementById('feedback').style.display = 'none';
+        hideFeedback('feedback');
     } catch (err) {
         showFeedback('feedback', 'Não foi possível atualizar a agenda: ' + err.message, 'error');
     }
     renderCalendar();
 }
 
-function moverSemana(dias) {
-    currentWeekStart.setDate(currentWeekStart.getDate() + dias);
+function moverMes(meses) {
+    currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + meses, 1);
     renderCalendar();
 }
 
-document.getElementById('btnSemanaAnterior').addEventListener('click', function () { moverSemana(-7); });
-document.getElementById('btnProximaSemana').addEventListener('click', function () { moverSemana(7); });
+document.getElementById('btnMesAnterior').addEventListener('click', function () { moverMes(-1); });
+document.getElementById('btnProximoMes').addEventListener('click', function () { moverMes(1); });
 document.getElementById('btnHoje').addEventListener('click', function () {
-    currentWeekStart = getWeekStart(new Date());
+    currentMonth = inicioDoMes(new Date());
     renderCalendar();
+});
+
+// Um só listener para a grade inteira (ela é redesenhada a cada mudança)
+document.getElementById('calMonth').addEventListener('click', function (e) {
+    const evento = e.target.closest('.cal-event');
+    if (evento) { openDetalhe(Number(evento.dataset.sessionId)); return; }
+    // O número do dia e o "+N mais" abrem a lista completa do dia
+    const verDia = e.target.closest('.cal-more, .cal-day-num');
+    if (verDia) { openDia(verDia.dataset.date); return; }
+    // Clique no espaço vazio do dia abre um novo horário, como no Google
+    const dia = e.target.closest('.cal-day');
+    if (dia && !dia.classList.contains('past')) openModal(dia.dataset.date);
+});
+
+// ── Modal: sessões do dia ────────────────────────────────────
+function openDia(dateStr) {
+    const d = new Date(dateStr + 'T00:00');
+    document.getElementById('diaTitle').textContent = capitalizar(d.toLocaleDateString('pt-BR', { weekday: 'long' }));
+    document.getElementById('diaSubtitle').textContent = d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+    const lista = sessoesPorDia()[dateStr] || [];
+    document.getElementById('diaLista').innerHTML = lista.length
+        ? lista.map(eventHTML).join('')
+        : '<p class="day-list-empty">Nenhuma sessão neste dia.</p>';
+
+    let acoes = '<button class="btn secondary" type="button" data-acao="fechar">Fechar</button>';
+    if (!isDiaPassado(dateStr)) {
+        acoes += '<button class="btn" type="button" data-acao="novo">+ Novo horário</button>';
+    }
+    const footer = document.getElementById('diaAcoes');
+    footer.innerHTML = acoes;
+    footer.dataset.date = dateStr;
+    document.getElementById('diaOverlay').classList.add('open');
+}
+
+function closeDia() {
+    document.getElementById('diaOverlay').classList.remove('open');
+}
+
+document.getElementById('diaClose').addEventListener('click', closeDia);
+document.getElementById('diaOverlay').addEventListener('click', function (e) {
+    if (e.target === this) closeDia();
+});
+document.getElementById('diaLista').addEventListener('click', function (e) {
+    const evento = e.target.closest('.cal-event');
+    if (!evento) return;
+    closeDia();
+    openDetalhe(Number(evento.dataset.sessionId));
+});
+document.getElementById('diaAcoes').addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-acao]');
+    if (!btn) return;
+    closeDia();
+    if (btn.dataset.acao === 'novo') openModal(this.dataset.date);
 });
 
 // ── Modal: novo horário ──────────────────────────────────────
@@ -358,12 +433,20 @@ async function carregarDisciplinasDoHorario() {
             : 'O horário aparece para os estudantes só nesta disciplina.';
 }
 
+// Na visão mensal o clique é no dia, não na hora: sugere 09:00 ou,
+// se for hoje e já passou disso, a próxima hora cheia
+function horaSugerida(date) {
+    const agora = new Date();
+    if (date !== formatDate(agora) || agora.getHours() < 9) return '09:00';
+    return String(Math.min(agora.getHours() + 1, 22)).padStart(2, '0') + ':00';
+}
+
 function openModal(date, hour) {
-    document.getElementById('modalData').value = date || formatDate(new Date());
+    date = date || formatDate(new Date());
+    document.getElementById('modalData').value = date;
     document.getElementById('modalData').min = formatDate(new Date());
-    document.getElementById('modalHora').value = hour ? hour.substring(0, 5) : '09:00';
-    document.getElementById('modalSubtitle').textContent =
-        (date ? formatDisplayDate(date) : '') + (hour ? ' às ' + hour.substring(0, 5) : '');
+    document.getElementById('modalHora').value = hour ? hour.substring(0, 5) : horaSugerida(date);
+    document.getElementById('modalSubtitle').textContent = formatDisplayDate(date);
     atualizarHoraFim();
     carregarDisciplinasDoHorario();
     document.getElementById('modalOverlay').classList.add('open');
@@ -373,7 +456,7 @@ function openModal(date, hour) {
 function closeModal() {
     document.getElementById('modalOverlay').classList.remove('open');
     document.getElementById('modalForm').reset();
-    document.getElementById('modalFeedback').style.display = 'none';
+    hideFeedback('modalFeedback');
 }
 
 document.getElementById('modalHora').addEventListener('input', atualizarHoraFim);
@@ -415,8 +498,8 @@ document.getElementById('modalSubmit').addEventListener('click', async function 
             observacoes: obs || null, linkReuniao: link || null
         });
         closeModal();
-        // Mostra a semana do horário criado (a data pode ter sido trocada no modal)
-        currentWeekStart = getWeekStart(new Date(data + 'T00:00'));
+        // Mostra o mês do horário criado (a data pode ter sido trocada no modal)
+        currentMonth = inicioDoMes(new Date(data + 'T00:00'));
         await refreshCalendar();
     } catch (err) {
         showFeedback('modalFeedback', err.message, 'error');
@@ -431,54 +514,71 @@ function openDetalhe(id) {
     const s = agendamentos.find(function (a) { return a.id === id; });
     if (!s) return;
 
+    const comecou = isPast(s.data, s.hora);
+    const ativa = s.status === 'DISPONIVEL' || s.status === 'PENDENTE' || s.status === 'CONFIRMADO';
     const dia = new Date(s.data + 'T00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
-    document.getElementById('detalheSubtitle').textContent = dia;
+    document.getElementById('detalheSubtitle').textContent = capitalizar(dia)
+        + (comecou && ativa ? ' · já passou' : '');
 
     const estudante = s.estudante ? getEstudanteName(s) : 'Ainda nenhum estudante solicitou';
     document.getElementById('detalheLista').innerHTML =
-        '<dt>Horário</dt><dd>' + escapeHTML(hhmm(s.hora) + ' – ' + hhmm(s.horaFim)) + ' (1 hora)</dd>'
-        + '<dt>Situação</dt><dd>' + statusBadge(s.status) + ' ' + escapeHTML(STATUS_LABEL[s.status] || '') + '</dd>'
-        + '<dt>Estudante</dt><dd>' + escapeHTML(estudante)
+        '<dt>Horário</dt><dd>' + escapeHTML(hhmm(s.hora) + ' – ' + hhmm(s.horaFim)) + '</dd>'
+        + '<dt>Situação</dt><dd>' + statusBadge(s.status, STATUS_LABEL[s.status]) + '</dd>'
+        + '<dt>Estudante</dt><dd class="detail-pessoa"><span>' + escapeHTML(estudante) + '</span>'
             + (s.estudante && s.estudante.id
-                ? ' <a class="btn secondary sm" href="mensagens.html?estudanteId=' + encodeURIComponent(s.estudante.id) + '">' + icon('chat') + ' Mensagem</a>'
+                ? '<a class="btn secondary sm" href="mensagens.html?estudanteId=' + encodeURIComponent(s.estudante.id) + '">' + icon('chat') + ' Mensagem</a>'
                 : '') + '</dd>'
         + '<dt>Disciplina</dt><dd>' + escapeHTML(s.disciplina ? s.disciplina.nome
             : (s.estudante ? '--' : 'O estudante escolhe entre as suas disciplinas (horário antigo)')) + '</dd>'
         + '<dt>Modalidade</dt><dd>' + escapeHTML(s.modalidade
             ? MODALIDADE_LABEL[s.modalidade]
             : (s.onlineDisponivel ? 'O estudante escolhe: presencial ou online' : 'Somente presencial')) + '</dd>'
-        + '<dt>Videoconferência</dt><dd id="detalheLink">Carregando...</dd>'
+        + '<dt>Link da reunião</dt><dd id="detalheLink" aria-busy="true">Carregando...</dd>'
         + '<dt>Observações</dt><dd>' + escapeHTML(s.observacoes || 'Nenhuma') + '</dd>';
     carregarLinkDaSessao(s);
 
-    const comecou = isPast(s.data, s.hora);
-    let acoes = '<button class="btn secondary" type="button" data-acao="fechar">Fechar</button>';
-    if (s.status === 'DISPONIVEL' || s.status === 'PENDENTE' || s.status === 'CONFIRMADO') {
-        acoes = '<button class="btn outline-danger" type="button" data-acao="cancelar">'
-            + (s.status === 'PENDENTE' ? 'Recusar' : 'Cancelar sessão') + '</button>' + acoes;
-    }
+    // Sessao confirmada que ja passou: "cancelar" vira "Não aconteceu" (falta do estudante etc.)
+    let destrutiva = '';
+    if (s.status === 'PENDENTE') destrutiva = 'Recusar';
+    else if (s.status === 'CONFIRMADO') destrutiva = comecou ? 'Não aconteceu' : 'Cancelar sessão';
+    else if (s.status === 'DISPONIVEL' && !comecou) destrutiva = 'Remover horário';
+
+    let principal = '';
     if (s.status === 'PENDENTE' && !comecou) {
-        acoes += '<button class="btn" type="button" data-acao="confirmar">' + icon('check') + ' Confirmar</button>';
+        principal = '<button class="btn" type="button" data-acao="confirmar">' + icon('check') + ' Confirmar</button>';
     }
     if (s.status === 'CONFIRMADO' && comecou) {
-        acoes += '<button class="btn" type="button" data-acao="concluir">' + icon('check') + ' Marcar como realizada</button>';
+        principal = '<button class="btn" type="button" data-acao="concluir">' + icon('check') + ' Marcar como realizada</button>';
     }
+
     const footer = document.getElementById('detalheAcoes');
-    footer.innerHTML = acoes;
+    footer.innerHTML = (destrutiva
+            ? '<button class="btn outline-danger" type="button" data-acao="cancelar" data-rotulo="' + escapeHTML(destrutiva) + '">' + escapeHTML(destrutiva) + '</button>'
+            : '')
+        + principal;
+    footer.hidden = !destrutiva && !principal;
     footer.dataset.sessionId = s.id;
-    document.getElementById('detalheFeedback').style.display = 'none';
+    footer.dataset.comecou = comecou ? '1' : '';
+    hideFeedback('detalheFeedback');
+
+    detalheAbertoPor = document.activeElement;
     document.getElementById('detalheOverlay').classList.add('open');
+    document.getElementById('detalheClose').focus();
 }
+
+let detalheAbertoPor = null;
 
 // O link não vem na lista da agenda: é buscado à parte, só para quem pode vê-lo
 async function carregarLinkDaSessao(s) {
     const alvo = document.getElementById('detalheLink');
-    const editavel = s.status === 'DISPONIVEL' || s.status === 'PENDENTE' || s.status === 'CONFIRMADO';
+    const editavel = (s.status === 'DISPONIVEL' || s.status === 'PENDENTE' || s.status === 'CONFIRMADO')
+        && !isPast(s.data, s.hora);
     let link = null;
     try {
         const resposta = await fetchLinkReuniao(s.id);
         link = resposta && resposta.linkReuniao;
     } catch (err) {
+        alvo.removeAttribute('aria-busy');
         alvo.textContent = 'Não foi possível carregar o link.';
         return;
     }
@@ -488,14 +588,19 @@ async function carregarLinkDaSessao(s) {
     const abrir = seguro
         ? ' <a href="' + escapeHTML(seguro) + '" target="_blank" rel="noopener noreferrer">Abrir</a>'
         : '';
+    alvo.removeAttribute('aria-busy');
     if (!editavel) {
         alvo.innerHTML = seguro ? escapeHTML(seguro) + abrir : 'Nenhum';
         return;
     }
     alvo.innerHTML = '<div class="link-row">'
-        + '<input type="url" id="detalheLinkInput" maxlength="500" placeholder="https://meet.google.com/..." value="' + escapeHTML(link || '') + '">'
+        + '<input type="url" id="detalheLinkInput" maxlength="500" aria-label="Link da reunião" placeholder="https://meet.google.com/..." value="' + escapeHTML(link || '') + '">'
         + '<button class="btn secondary sm" type="button" id="detalheLinkSalvar">Salvar</button>'
-        + '</div>' + (abrir ? '<div style="margin-top:4px;">' + abrir + '</div>' : '');
+        + '</div>'
+        + '<p class="field-hint u-mt-4">' + (s.modalidade === 'PRESENCIAL'
+            ? 'Opcional: com link, o estudante também pode entrar online.'
+            : 'O estudante vê este link quando a sessão estiver confirmada.') + '</p>'
+        + (abrir ? '<div class="u-mt-4">' + abrir + '</div>' : '');
 
     document.getElementById('detalheLinkSalvar').addEventListener('click', async function () {
         const novo = document.getElementById('detalheLinkInput').value.trim();
@@ -520,7 +625,10 @@ async function carregarLinkDaSessao(s) {
 }
 
 function closeDetalhe() {
-    document.getElementById('detalheOverlay').classList.remove('open');
+    const overlay = document.getElementById('detalheOverlay');
+    if (!overlay.classList.contains('open')) return;
+    overlay.classList.remove('open');
+    if (detalheAbertoPor && detalheAbertoPor.isConnected) detalheAbertoPor.focus();
 }
 
 document.getElementById('detalheClose').addEventListener('click', closeDetalhe);
@@ -534,7 +642,17 @@ document.getElementById('detalheAcoes').addEventListener('click', async function
     const acao = btn.dataset.acao;
     const id = this.dataset.sessionId;
     if (acao === 'fechar') { closeDetalhe(); return; }
-    if (acao === 'cancelar' && !confirm('Tem certeza? O estudante verá a sessão como cancelada.')) return;
+    if (acao === 'cancelar') {
+        const rotulo = btn.dataset.rotulo;
+        const textos = {
+            'Recusar': ['Recusar esta solicitação?', 'O estudante verá o pedido como recusado e poderá escolher outro horário.'],
+            'Não aconteceu': ['A sessão não aconteceu?', 'Ela fica registrada como cancelada, e o estudante não poderá avaliá-la.'],
+            'Remover horário': ['Remover este horário?', 'Ele deixa de aparecer para os estudantes.'],
+            'Cancelar sessão': ['Cancelar esta sessão?', 'O estudante verá a sessão como cancelada.']
+        }[rotulo] || ['Cancelar esta sessão?', 'O estudante verá a sessão como cancelada.'];
+        const ok = await confirmar({ titulo: textos[0], mensagem: textos[1], confirmar: rotulo, cancelar: 'Voltar', perigo: true });
+        if (!ok) return;
+    }
 
     btn.disabled = true;
     try {
@@ -543,6 +661,10 @@ document.getElementById('detalheAcoes').addEventListener('click', async function
         if (acao === 'concluir') await updateAgendamento(id, { status: 'REALIZADO' });
         closeDetalhe();
         await refreshCalendar();
+        toast({ cancelar: btn.dataset.rotulo === 'Recusar' ? 'Solicitação recusada.'
+                    : btn.dataset.rotulo === 'Remover horário' ? 'Horário removido.' : 'Sessão cancelada.',
+                confirmar: 'Sessão confirmada. O estudante foi avisado.',
+                concluir: 'Sessão marcada como realizada.' }[acao], 'success');
     } catch (err) {
         btn.disabled = false;
         showFeedback('detalheFeedback', err.message, 'error');
@@ -550,7 +672,7 @@ document.getElementById('detalheAcoes').addEventListener('click', async function
 });
 
 document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { closeModal(); closeDetalhe(); }
+    if (e.key === 'Escape') { closeModal(); closeDetalhe(); closeDia(); }
 });
 </script>
 </body>

@@ -17,8 +17,8 @@
         <aside class="sidebar" id="sidebar"></aside>
         <main class="main-panel">
             <header class="page-header" id="pageHeader"></header>
-            <div id="loading" class="loading-state">Carregando conversas...</div>
-            <div id="chatFeedback" style="display:none;margin-bottom:12px;"></div>
+            <div id="loading" class="loading-state" role="status" aria-busy="true">Carregando conversas...</div>
+            <div id="chatFeedback" class="feedback" role="status" hidden></div>
 
             <div class="chat-layout" id="chatLayout">
                 <section class="chat-lista" aria-label="Conversas">

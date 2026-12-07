@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Map;
@@ -29,6 +30,10 @@ import br.com.tutoria.support.IntegracaoTestBase;
 class NotificacaoTest extends IntegracaoTestBase {
 
     @Autowired private AgendamentoRepository agendamentoRepository;
+    // "Hoje" no mesmo fuso do sistema (RelogioConfig). LocalDate.now() usaria o
+    // fuso da maquina: no CI (UTC), das 21h a meia-noite de Brasilia o "amanha"
+    // do teste caia dois dias a frente e o lembrete nao aparecia.
+    @Autowired private Clock clock;
 
     private ResultActions notificacoes(Usuario usuario) throws Exception {
         return mockMvc.perform(get("/notificacao").header("Authorization", tokenDe(usuario)));
@@ -53,7 +58,7 @@ class NotificacaoTest extends IntegracaoTestBase {
     void tutorEAvisadoDeSolicitacaoEDeMensagemEOAvisoSomeQuandoResolve() throws Exception {
         Tutor tutor = criarTutor("tutor@teste.com");
         Estudante estudante = criarEstudante("aluno@teste.com");
-        Agendamento sessao = solicitada(tutor, estudante, LocalDate.now().plusDays(5), 14);
+        Agendamento sessao = solicitada(tutor, estudante, LocalDate.now(clock).plusDays(5), 14);
 
         String conversa = mockMvc.perform(post("/conversa")
                 .header("Authorization", tokenDe(estudante.getUsuario()))
@@ -85,7 +90,7 @@ class NotificacaoTest extends IntegracaoTestBase {
     void estudanteRecebeLembreteDaTutoriaConfirmadaDeAmanha() throws Exception {
         Tutor tutor = criarTutor("tutor@teste.com");
         Estudante estudante = criarEstudante("aluno@teste.com");
-        Agendamento sessao = solicitada(tutor, estudante, LocalDate.now().plusDays(1), 10);
+        Agendamento sessao = solicitada(tutor, estudante, LocalDate.now(clock).plusDays(1), 10);
         sessao.confirmar();
         agendamentoRepository.save(sessao);
 

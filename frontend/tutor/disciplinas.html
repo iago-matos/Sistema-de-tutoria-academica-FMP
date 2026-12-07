@@ -16,10 +16,10 @@
         <aside class="sidebar" id="sidebar"></aside>
         <main class="main-panel">
             <header class="page-header" id="pageHeader"></header>
-            <div id="loading" class="loading-state">Carregando disciplinas...</div>
-            <div id="feedback" style="display:none;margin-bottom:16px;"></div>
+            <div id="loading" class="loading-state" role="status" aria-busy="true">Carregando disciplinas...</div>
+            <div id="feedback" class="feedback" role="status" hidden></div>
 
-            <div class="panel" style="margin-bottom:20px;">
+            <div class="panel u-mb-20">
                 <div class="panel-header"><h2>Minhas disciplinas</h2></div>
                 <div class="panel-body">
                     <div class="table-wrap"><table id="minhasDisciplinasTable"></table></div>
@@ -36,7 +36,7 @@
                         </div>
                         <button class="btn" type="submit">Pedir disciplina</button>
                     </form>
-                    <p class="field-hint" style="margin-top:10px;">
+                    <p class="field-hint u-mt-12">
                         A coordenação aprova o pedido antes de a disciplina aparecer para os estudantes.
                         Não encontrou a sua? Peça à coordenação para incluí-la na lista.
                     </p>
