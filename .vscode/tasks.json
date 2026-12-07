@@ -11,6 +11,78 @@
             },
             "group": "build",
             "problemMatcher": []
+        },
+        {
+            // Liga backend e frontend juntos e abre a tela de login no navegador
+            // quando os dois estiverem prontos. Uso: Terminal > Run Task > Rodar sistema
+            "label": "Rodar sistema",
+            "dependsOn": ["Backend (porta 8080)", "Frontend (porta 5500)"],
+            "dependsOrder": "parallel",
+            "type": "shell",
+            "command": "echo 'Sistema no ar: http://localhost:5500/login.html'",
+            "windows": {
+                "command": "Start-Process 'http://localhost:5500/login.html'"
+            },
+            "osx": {
+                "command": "open 'http://localhost:5500/login.html'"
+            },
+            "linux": {
+                "command": "xdg-open 'http://localhost:5500/login.html'"
+            },
+            "presentation": {
+                "reveal": "silent",
+                "close": true
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Backend (porta 8080)",
+            "type": "shell",
+            "command": "mvn",
+            "args": ["spring-boot:run"],
+            "options": {
+                "cwd": "${workspaceFolder}/backend"
+            },
+            "isBackground": true,
+            "presentation": {
+                "group": "sistema",
+                "panel": "dedicated"
+            },
+            // Avisa o VS Code de quando o backend terminou de subir
+            "problemMatcher": {
+                "owner": "tutoria-backend",
+                "pattern": { "regexp": "^__nunca__$" },
+                "background": {
+                    "activeBegins": true,
+                    "beginsPattern": "Scanning for projects|Starting TutoriaApplication",
+                    "endsPattern": "Started TutoriaApplication|BUILD FAILURE"
+                }
+            }
+        },
+        {
+            // Servidor de arquivos estaticos do Python (sem recarregar sozinho:
+            // depois de editar HTML/CSS/JS, atualize a pagina com F5)
+            "label": "Frontend (porta 5500)",
+            "type": "shell",
+            "command": "python",
+            "args": ["-m", "http.server", "5500", "--bind", "127.0.0.1", "--directory", "frontend"],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "isBackground": true,
+            "presentation": {
+                "group": "sistema",
+                "panel": "dedicated"
+            },
+            "problemMatcher": {
+                "owner": "tutoria-frontend",
+                "pattern": { "regexp": "^__nunca__$" },
+                "background": {
+                    "activeBegins": true,
+                    "beginsPattern": "^__nunca__$",
+                    "endsPattern": "Serving HTTP"
+                }
+            }
         }
     ]
 }
